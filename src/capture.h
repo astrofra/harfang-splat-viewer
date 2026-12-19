@@ -21,13 +21,18 @@ struct Camera {
 
 // Each document owns a separate resource cache, including on same-path reloads.
 struct Capture {
+    std::shared_ptr<struct WorkDirectory> backing;
     hg::PipelineResources resources;
     hg::Scene scene;
     hg::GaussianSplat splat;
+    hg::GaussianSplatModelRef model;
     Camera camera;
     std::string path;
     uint32_t count = 0, source_count = 0, degree = 0;
     size_t file_bytes = 0;
+
+    bool prepare(const std::string &filename, std::string &error);
+    void attach(float aspect);
 };
 
 bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, float aspect, std::string &error);

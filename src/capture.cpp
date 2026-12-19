@@ -28,24 +28,31 @@ hg::ViewState Camera::view(float aspect) const {
 }
 
 bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, float aspect, std::string &error) {
-    error.clear();
-    if (!hg::ends_with(path, ".hgs", hg::insensitive)) {
-        error = "Choose an HGS2 file (.hgs). Convert other formats with gsplatc first.";
-        return false;
-    }
     auto next = std::make_unique<Capture>();
-    next->path = hg::GetAbsolutePath(path);
-    if (next->path.empty() || !hg::IsFile(next->path.c_str())) {
-        error = "File not found: " + path;
+    if (!next->prepare(path, error)) return false;
+    next->attach(aspect);
+    active = std::move(next);
+    return true;
+}
+
+bool Capture::prepare(const std::string &filename, std::string &error) {
+    error.clear();
+    if (!hg::ends_with(filename, ".hgs", hg::insensitive)) {
+        error = "The preview must be an HGS2 file.";
         return false;
     }
-    const auto ref = hg::LoadGaussianSplatAssetFromFile(next->path.c_str(), next->resources);
-    auto &cache = next->resources.gaussian_splats;
-    if (!cache.IsValidRef(ref)) {
-        error = "Could not load " + next->path;
+    path = hg::GetAbsolutePath(filename);
+    if (path.empty() || !hg::IsFile(path.c_str())) {
+        error = "File not found: " + filename;
         return false;
     }
-    const auto &asset = cache.Get(ref);
+    model = hg::LoadGaussianSplatAssetFromFile(path.c_str(), resources);
+    auto &cache = resources.gaussian_splats;
+    if (!cache.IsValidRef(model)) {
+        error = "Could not load " + path;
+        return false;
+    }
+    const auto &asset = cache.Get(model);
     if (!hg::IsValid(asset)) {
         error = hg::GetGaussianSplatAssetError(asset);
         return false;
@@ -53,7 +60,6 @@ bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, flo
 
     hg::MinMax bounds;
     hg::GetGaussianSplatAssetBounds(asset, bounds, false);
-    auto &camera = next->camera;
     hg::ComputeMinMaxBoundingSphere(bounds, camera.center, camera.radius);
     if (camera.radius == 0.f) {
         // A single center still has a visible Gaussian footprint.
@@ -64,19 +70,19 @@ bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, flo
         error = "The capture has invalid or unrepresentable bounds.";
         return false;
     }
-    camera.frame(aspect, true);
-    next->count = hg::GetGaussianSplatCount(asset);
-    next->source_count = hg::GetGaussianSplatSourceCount(asset);
-    next->degree = hg::GetGaussianSplatSHDegree(asset);
-    hg::ScopedFile file(hg::Open(next->path.c_str(), true));
-    if (file)
-        next->file_bytes = hg::GetSize(file);
-    auto node = next->scene.CreateNode("Capture");
-    node.SetTransform(next->scene.CreateTransform());
-    next->splat = next->scene.CreateGaussianSplat(ref);
-    node.SetGaussianSplat(next->splat);
-    active = std::move(next);
+    count = hg::GetGaussianSplatCount(asset);
+    source_count = hg::GetGaussianSplatSourceCount(asset);
+    degree = hg::GetGaussianSplatSHDegree(asset);
+    file_bytes = hg::GetFileInfo(path.c_str()).size;
     return true;
+}
+
+void Capture::attach(float aspect) {
+    camera.frame(aspect, true);
+    auto node = scene.CreateNode("Capture");
+    node.SetTransform(scene.CreateTransform());
+    splat = scene.CreateGaussianSplat(model);
+    node.SetGaussianSplat(splat);
 }
 
 std::string format_count(uint32_t count) {

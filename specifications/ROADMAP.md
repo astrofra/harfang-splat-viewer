@@ -4,7 +4,7 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
-**Implemented through M1 on macOS ARM64.** The [build and usage guide](../README.md) covers the standalone C++14 viewer, the Houseplant sample, and HGS2 navigation. The [SDK integration guide](INTEGRATION_SDK.md) records the package boundary and verification results. M2 will add asynchronous source import to the existing file picker and drop target.
+**Development version 0.3.0 on macOS ARM64.** The [build and usage guide](../README.md) and [optimization specification](OPTIMIZATION.md) cover the M0–M4 workflow. Direct import, cancellable reduction, comparison and verified HGS2 and PLY export are implemented. The [SDK integration guide](INTEGRATION_SDK.md) records package boundaries and verification results. Explicit overwrite confirmation and automatic reopening remain future refinements.
 
 **Version 0.2.0** adds switchable camera inertia and a [Windows x64 build and validation workflow](WINDOWS.md). The macOS arm64 release with the [blue owl eye icon](ICON.md) passed Apple notarization and Gatekeeper checks. The [live H.264 specification](LIVE_RECORDING.md) defines a separate video feature for recording a real-time walkthrough to an MP4 file with FFmpeg. Its implementation can start from the current Forward viewport.
 
@@ -13,7 +13,7 @@
 1. **Open…** selects a local file. The viewer frames the capture and displays its format, splat count, and spherical harmonics (SH) degree.
 2. **Optimize** applies the selected settings. For example, enter `50000` in **Max splats** to reduce the 113,648-splat Houseplant capture. The default keeps the original SH degree.
 3. **Original / Optimized** switches between versions without moving the camera. Compare the actual splat count, file size, and frame time. Orbit around the capture to check silhouettes and fine detail in motion.
-4. **Export As…** shows which version will be saved, the output format, and any expected loss of information. The viewer suggests a filename such as `plant-50000.ply`. Choose **Open Exported File** to inspect the saved file.
+4. **Export As…** shows which version will be saved, the output format, and any expected loss of information. The viewer suggests a filename such as `plant-50000.ply`. Choose a new filename, then use **Open…** to inspect the saved file.
 
 Users can also convert the original without optimizing it. Each optimization starts from the source. If an operation fails or the user cancels it, the last valid result remains available.
 
@@ -29,18 +29,18 @@ Users can also convert the original without optimizing it. Each optimization sta
 | **M5 · Interchange formats** | SPLAT and SPZ v3 export, warnings about data loss, and independent validation. | Open each output in HARFANG and an independent reader. Confirm that SPLAT drops higher SH bands and that SPZ preserves the antialiasing flag. |
 | **M6 · Version 1.0** | Windows x64 installer built with Inno Setup, standalone macOS package, regression tests, and an English user guide. | Install outside the development tree. Open, optimize, export, and reopen a capture offline without the SDK. On Windows, also test an upgrade and uninstall. |
 
-**Suggested sequence** — M0 through M4 deliver the first complete workflow. Test SPZ encoding on a small, known dataset during M2 to identify compatibility issues ahead of M5. Start with macOS on Apple Silicon using Metal, then validate Windows x64 using Direct3D 11. These are the platforms covered by the engine’s local reference tests.
+**Next steps** — Test SPZ encoding on a small, known dataset before M5. Start with macOS on Apple Silicon using Metal, then validate Windows x64 using Direct3D 11. These are the platforms covered by the engine’s local reference tests.
 
 ## File formats in version 1.0
 
-| Format | Open | Planned export | Limitations to explain in the UI |
+| Format | Open | Export milestone | Limitations to explain in the UI |
 | --- | --- | --- | --- |
 | Gaussian `.ply` | M2 · Graphdeco/Postshot, binary little-endian 1.0, `float` properties, SH0–SH3 | M4 · Float32 Gaussian PLY | Reject meshes, ASCII PLY, and incomplete SH bands. Preserve Gaussian attributes and the antialiasing comment. Arbitrary source properties may be lost. |
 | `.splat` | M2 · 32 bytes per splat, no header | M5 · Same layout | Base color only (SH0), with byte-packed RGBA and rotation. No antialiasing flag. Warn before discarding information. |
 | `.spz` | M2 · Gzip v2/v3 without extensions, SH0–SH3 | M5 · Gzip v3 | Quantized format. Preserve the axes, selected SH degree, and antialiasing. This SDK must explicitly reject v1, v4, extensions, and SH4. |
 | `.hgs` | M1 · Native HGS2 | M4 · Float32 or quantized HGS2 | Rebuild HGS0/HGS1 files from their sources. Data lost through earlier reduction or quantization cannot be recovered. |
 
-The SDK provides the importers and the HGS2 writer. **The viewer still needs export support for all three interchange formats.** Changing the output extension passed to `gsplatc` still produces HGS2 data.
+The SDK provides the importers and HGS2 writer. The viewer supplies a Gaussian PLY writer. SPZ and SPLAT export are planned for M5.
 
 ## Dear ImGui interface
 
@@ -69,7 +69,7 @@ Keep all project documentation in English. Use English for application labels, t
 ```
 
 - **Studio styling** — Use a graphite background (`#1D2024`), dark fields (`#2B2F35`), light text (`#E8EBEF`), blue accents (`#19A3F4`), nearly square corners, and thin dividers. Recalculate sizes from logical dimensions when display density changes. Use the Dear ImGui version bundled with the SDK.
-- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `I` to toggle inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
+- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `C` to compare versions, `I` to toggle inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
 - **Application states** — Show **Open Gaussian Splat…** when no file is open. During processing, display the current step, elapsed time, and **Cancel**. If the user changes settings, keep the values that produced the last result visible. Label any point-cloud preview **Points (debug)**.
 - **Comparison** — Keep framing, field of view, background, orientation, and render settings identical. Display one version at a time. Report source file size, actual export size, and estimated GPU memory separately. A smaller file does not guarantee a higher frame rate.
 
@@ -91,30 +91,28 @@ The toolbar and **View → Inertia** share one session setting, enabled at launc
 ### M2–M3 · Preserve the original and generate an optimized version
 
 ```text
- PLY / SPLAT / SPZ ── gsplatc ───────────────────────► original.hgs (float32)
- Unmodified source ── gsplatc + gauss_simplify ─────► optimized.hgs (float32)
- Existing HGS2     ── direct load ───────────────────► original
- Selected version  ── SDK CPU read ──────────────────► verified export
+ PLY / SPLAT / SPZ ── SDK import ─────────────► original.hgs (float32)
+ Existing HGS2 ────── private copy ───────────► original.hgs (unchanged)
+ Original ─────────── GaussSimplify / Uniform ► optimized.hgs (selected storage)
+ Selected version ─── copy or PLY writer ─────► verified export
 ```
 
-1. Compile application assets with `assetc` at build time. For a single user file, invoke its converter `gsplatc` directly in a private temporary directory. Avoid scanning the user’s directory or writing a `.meta` file next to the capture.
-2. Keep the original and at most one active result. Give each job a unique path and generation number. Discard stale results after cancellation or a document change. Run subprocesses off the render thread, pass arguments without a shell, capture errors, and clean up temporary files. Keep scene changes and GPU operations on the main thread.
-3. **Max splats** defaults to `0`, which keeps every splat. Skip merging when the target is at least the available count. For smaller targets, default to the HARFANG fork of GaussSimplify. Offer **Uniform** as an explicit faster option. If the reducer is missing or fails, report the error without silently switching methods.
-4. **SH degree** limits the retained bands from 0 to the source degree. Never synthesize missing coefficients. Defer HGS quantization until the final export. Keep the original SH degree for the first comparison so that users can judge the effect of count reduction alone.
-5. To optimize an HGS2 file opened directly, read its available attributes and pass them through the float32 PLY writer planned for M4. This step is necessary because `gsplatc` cannot read HGS input. Restore the imported model’s provenance, normalization state, and antialiasing flag in the resulting HGS file. Apply the budget to the available splat count.
+The [reduction specification](OPTIMIZATION.md) defines the UI, data flow and acceptance checks. AssetC and gsplatc build the bundled sample. The viewer imports user files through the public SDK and stages each preview in its own temporary directory. Every optimization uses the original snapshot. The application allows one file operation at a time and publishes a new scene only after successful validation.
 
-**Import limits** — Each model can contain up to 2,097,152 retained splats and 512 MiB of expanded canonical data. At SH3, each splat uses 304 bytes, which limits the model to 1,766,022 splats. The external reducer must first import the full source at the requested SH degree. If that exceeds the limits, offer a lower SH degree or uniform sampling with an explicit cap. Clearly mark a reduced preview so users can distinguish it from the full original.
+Set **Max splats** to `0` to keep every splat. Skip merging at or above the available count. For smaller targets, default to the HARFANG fork of GaussSimplify. Offer **Uniform** as a faster option. A missing or failed reducer produces an explicit error. The SH cap never invents missing coefficients. Selecting HGS storage before comparison lets the user inspect quantization in the viewport.
+
+**Import limits** — The SDK permits 2,097,152 retained splats and 512 MiB of expanded canonical data. At SH3, each splat uses 304 bytes, which limits the model to 1,766,022 splats. Version 0.3.0 requires the full input to fit. A future import dialog could offer an explicit preview budget or a lower SH degree for larger files.
 
 ### M4–M5 · Export the selected version
 
 Read the validated version with `hg::ReadGaussianSplatDataFromFile`. Export the attributes in `hg::GaussianSplatData` independently of camera and display settings.
 
 - **PLY** — Write centers, base colors, `f_rest_*` coefficients grouped by channel, logarithmic scales, opacity as a bounded logit, WXYZ quaternions, and `comment postshot.anti_aliasing=0|1`. Implement this layout using public SDK types. The internal `gsplatc` function `WriteInterchange` is unavailable through the installed SDK.
-- **HGS2** — Use `hg::WriteGaussianSplatDataToFile`. Offer **Compact** (quantized) and **Float32**. Report the actual output size and any available quantization error measurements.
+- **HGS2** — Use `hg::WriteGaussianSplatDataToFile`. Offer **Quantized** and **Float32**. Report the actual output size and any available quantization error measurements.
 - **SPLAT** — Write positions and linear scales as little-endian float32 values, followed by RGBA derived from base color and opacity, then the packed WXYZ rotation. Check that the file contains `32 × N` bytes and flag out-of-range colors.
 - **SPZ** — First test the installed fork’s gzip v3 output with the splat count unchanged and pruning disabled. The local test showed that this path loses the antialiasing flag. Restore it from the selected version and check the attributes after reimport. If conversion changes the geometry beyond the expected quantization error, use a separate v3 encoder. Never run another reduction during export.
 
-Write a temporary file next to the destination and reopen it with the corresponding reader. After confirming any overwrite with the user, replace the destination atomically. Reject any destination that resolves to the source file, including aliases. If export fails, preserve the previous file and explain how to resolve the error.
+Write a temporary file next to the destination and reopen it with the corresponding reader. Publish the verified file atomically under a new name. Version 0.3.0 refuses existing destinations, including aliases of the source. If export fails, preserve the previous file and explain how to resolve the error.
 
 ### M6 · Build the Windows installer with Inno Setup
 

@@ -2,7 +2,7 @@
 
 **Target** · Visual Studio 2022, x64, C++14, Release, Direct3D 11. Use a Windows desktop with GPU compute support for rendering tests.
 
-**Verification so far** · On Apple Silicon, Zig 0.14.1 compiled the four viewer translation units and two test translation units to AMD64 COFF objects using the Windows headers and the installed public HARFANG headers. The Windows manifest parses as XML. The multi-configuration build and relocated installation test passed on macOS with Metal. Linking with Windows SDK libraries, MSVC compilation, DX11 shader compilation and Windows desktop tests are still pending.
+**Verification so far** · On Apple Silicon, Zig 0.14.1 compiled the viewer and test translation units to AMD64 COFF objects using the Windows headers and the installed public HARFANG headers. The Windows manifest parses as XML. The multi-configuration build and relocated installation test passed on macOS with Metal. Linking with Windows SDK libraries, MSVC compilation, DX11 shader compilation and Windows desktop tests are still pending.
 
 ## Build from a published SDK
 
@@ -22,6 +22,9 @@ install/
     toolchains/host-windows-x64-target-windows-x64/
       shaderc.exe
       gsplatc.exe
+      gauss_simplify.exe
+      vcomp140.dll
+      licenses/
   core-package/
     core/gaussian_splatting/
     core/shader/
@@ -37,7 +40,7 @@ cmake --install build/windows-x64 --config Release --component viewer
 & ".\dist\windows-x64\harfang-splat-viewer.exe"
 ```
 
-The workflow configures, builds and runs CTest. The install step stages the application, SDK DLLs, compiled assets and licenses in `dist/windows-x64`. With a different SDK location, use the individual preset steps instead.
+The workflow configures, builds and runs CTest. The install step stages the application, SDK DLLs, compiled assets, GaussSimplify, the OpenMP runtime and licenses in `dist/windows-x64`. With a different SDK location, use the individual preset steps instead.
 
 ```powershell
 cmake --preset windows-x64 -DHG_DIST="D:/HARFANG SDK/install"
@@ -46,7 +49,7 @@ ctest --preset windows-x64
 cmake --install build/windows-x64 --config Release --component viewer
 ```
 
-On a headless agent, add `-DVIEWER_GPU_TESTS=OFF` to the configure step. This still tests HGS2 loading, navigation, installation, DLL presence, asset packaging and process startup. A desktop run with GPU tests enabled is required to validate rendering.
+On a headless agent, add `-DVIEWER_GPU_TESTS=OFF` to the configure step. This still tests loading, navigation, reduction, HGS2 and PLY round trips, installation, DLL presence, asset packaging and process startup. A desktop run with GPU tests enabled is required to validate rendering.
 
 ## Preparing the supplier packages
 
@@ -73,12 +76,13 @@ cmake --install build/hg-tools --config Release --component assetc
 cmake -E copy_directory harfang3d/core-package "$prefix/core-package"
 ```
 
-The full SDK install supplies the CMake package and ImGui headers. The tool build also prepares the HARFANG fork of GaussSimplify for later optimization work. Its first build may download dependencies and requires OpenMP. See the [SDK guide](INTEGRATION_SDK.md) for the separation between the producer and viewer.
+The full SDK install supplies the CMake package and ImGui headers. The tool build also prepares the HARFANG fork of GaussSimplify for the optimization inspector. Its first build may download dependencies and requires OpenMP. See the [SDK guide](INTEGRATION_SDK.md) for the separation between the producer and viewer.
 
 ## Native acceptance
 
 - [ ] Build from a fresh checkout with just the three installed packages. Confirm the application starts without a console window. Check that the [blue owl eye](ICON.md) appears in Explorer, the title bar and the taskbar. Check that the status bar reports **Forward / Direct3D 11** and that Houseplant submits 113,648 splats.
-- [ ] Run `sdk_and_camera`, `navigation`, `forward_smoke` and `installed_viewer`. The last test moves a clean installation to a path containing spaces and accents, starts it from an unrelated directory and opens an external `.HGS` file when GPU tests are enabled.
+- [ ] Run `sdk_and_camera`, `navigation`, `optimization`, `forward_smoke` and `installed_viewer`. The last test moves a clean installation to a path containing spaces and accents, starts it from an unrelated directory and reduces an external `.HGS` file when GPU tests are enabled.
+- [ ] Run GaussSimplify and Uniform on Houseplant. Test cancellation, **C**, HGS2 and PLY export and a Unicode temporary directory. Check that the helper runs without a console window.
 - [ ] Test Explorer, the file picker, drag and drop, and a quoted command-line path. The [Unicode entry point](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point) and [argument parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw) pass UTF-8 paths to HARFANG. Check cancellation and invalid files.
 - [ ] Move between 100%, 150% and 200% displays. Verify font size, toolbar hit testing, pan direction and cursor alignment with the [per-monitor DPI manifest](../packaging/windows/viewer.manifest). Verify **I**, **F**, **R** and **Ctrl+O** and test loss of focus during a drag.
 - [ ] On a clean x64 machine without development tools, check the MSVC runtime, SDK DLLs and shader dependencies. Test a missing compute shader in a disposable copy. Reuse this validated installation tree for the [planned Inno Setup installer](INTEGRATION_SDK.md#windows-x64-installer).

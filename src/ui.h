@@ -1,21 +1,21 @@
 #pragma once
 
-#include "capture.h"
+#include "document.h"
 
 namespace viewer {
 
-enum class Action { none, open, sample, close, frame, reset, quit };
+enum class Action { none, open, sample, close, frame, reset, optimize, export_hgs, export_ply, quit };
 
 struct Interface {
     void set_scale(float scale);
-    Action draw(Capture *capture, hg::SceneGaussianSplatRenderContext &context);
+    Action draw(Document &doc, hg::SceneGaussianSplatRenderContext &context);
 
     hg::iRect viewport;
-    std::string error;
     float background = 0.13f;
     float dpi = 1.f;
     bool inspector = true;
     bool inertia = true;
+    bool export_ply = false;
 };
 
 } // namespace viewer

@@ -32,7 +32,7 @@ const char title[] = "HARFANG Splat Viewer";
 
 struct Options {
     std::string file, screenshot;
-    bool smoke = false;
+    bool smoke = false, reduce = false;
 };
 
 void startup_error(const std::string &message, bool smoke) {
@@ -59,6 +59,28 @@ std::string asset_directory() {
     path.resize(size);
     return hg::PathJoin(hg::GetFilePath(hg::wchar_to_utf8(path)), "assets_compiled");
 #endif
+}
+
+std::string reducer_path(const std::string &assets) {
+#ifdef __APPLE__
+    return hg::PathJoin(assets, "../../Helpers/gauss_simplify");
+#else
+    return hg::PathJoin(assets, "../tools/gauss_simplify.exe");
+#endif
+}
+
+void save_dialog(Document &doc, bool ply) {
+    const std::string ext = ply ? ".ply" : ".hgs";
+    std::string output = hg::GetFileName(doc.path) + "-" +
+        (doc.show_result ? std::to_string(doc.selected()->count) : "original") + ext;
+    if (!hg::SaveFileDialog("Export Gaussian Splat", {{ply ? "Gaussian PLY" : "HARFANG HGS2", "*" + ext}}, output))
+        return;
+    if (!hg::HasFileExtension(hg::CutFilePath(output))) output += ext;
+    if (!hg::ends_with(output, ext, hg::insensitive)) {
+        doc.error = "Use the " + ext + " extension for the selected format.";
+        return;
+    }
+    doc.export_as(output);
 }
 
 float display_scale(hg::Window *window) {
@@ -120,7 +142,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     ui.set_scale(display_scale(window));
     auto pipeline = hg::CreateForwardPipeline();
     auto context = hg::CreateSceneGaussianSplatRenderContextFromAssets("core/gaussian_splatting");
-    std::unique_ptr<Capture> capture;
+    Document doc(reducer_path(assets));
     const auto sample = hg::PathJoin(assets, "samples/plant.hgs");
     std::string pending = options.file.empty() ? sample : options.file;
     hg::SetWindowDropCallback(window, on_drop);
@@ -136,7 +158,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         int w, h, client_w, client_h;
         if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
             !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
-            if (capture) capture->camera.motion.reset();
+            if (doc.original) doc.original->camera.motion.reset();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -149,19 +171,32 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         }
 
         if (!dropped_file.empty()) {
-            pending = std::move(dropped_file);
+            if (!doc.busy() && doc.error.empty() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
+                pending = dropped_file;
             dropped_file.clear();
         }
-        bool loaded = false;
         if (!pending.empty()) {
-            loaded = open_capture(capture, pending, float(w) / h, ui.error);
+            doc.open(pending);
             pending.clear();
-            if (loaded) {
-                hg::SetWindowTitle(window, hg::CutFilePath(capture->path) + " - " + title);
-            } else {
-                std::cerr << ui.error << '\n';
-                if (options.smoke) smoke_failed = true;
+        }
+        const auto completed = doc.poll(float(w) / h);
+        const bool loaded = completed == Operation::opening;
+        if (loaded) {
+            hg::SetWindowTitle(window, hg::CutFilePath(doc.path) + " - " + title);
+            if (options.reduce) {
+                doc.recipe.max_splats = 50000;
+                doc.optimize();
             }
+        }
+        if (options.smoke && !doc.error.empty() && !smoke_failed) {
+            std::cerr << doc.error << '\n';
+            smoke_failed = true;
+        }
+        if (options.reduce && doc.optimized) {
+            // Exercise both independent resource caches from a shared view.
+            doc.show_result = frames != 1 && frames != 2;
+            if (doc.optimized->count > doc.applied.target(doc.original->count) ||
+                doc.optimized->degree != doc.original->degree) smoke_failed = true;
         }
 
         mouse.Update();
@@ -169,34 +204,41 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         const auto elapsed = hg::tick_clock();
         const auto dt = std::max<hg::time_ns>(1, std::min(elapsed, hg::time_from_ms(100)));
         hg::ImGuiBeginFrame(w, h, dt, mouse.GetState(), keyboard.GetState(), {float(w) / client_w, float(h) / client_h});
-        auto action = ui.draw(capture.get(), context);
+        auto action = ui.draw(doc, context);
         const bool focused = hg::WindowHasFocus(window);
         const auto &io = ImGui::GetIO();
         if (focused && !io.WantCaptureKeyboard) {
-            if ((io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
+            if (!doc.busy() && (io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
+            if (doc.optimized && !io.KeyCtrl && !io.KeySuper && keyboard.Pressed(hg::K_C)) doc.show_result = !doc.show_result;
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
             if (keyboard.Pressed(hg::K_R)) action = Action::reset;
             if (keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
         }
         if (action == Action::open) {
             std::string path;
-            if (hg::OpenFileDialog("Open Gaussian Splat", {{"HARFANG Gaussian Splat", "*.hgs"}}, path))
+            if (hg::OpenFileDialog("Open Gaussian Splat", {{"Gaussian splats", "*.hgs;*.ply;*.splat;*.spz"}}, path))
                 pending = path;
         } else if (action == Action::sample) {
             pending = sample;
         } else if (action == Action::close) {
-            capture.reset();
+            doc.close();
             hg::SetWindowTitle(window, title);
+        } else if (action == Action::optimize) {
+            doc.optimize();
+        } else if (action == Action::export_ply || action == Action::export_hgs) {
+            save_dialog(doc, action == Action::export_ply);
         } else if (action == Action::quit) {
             quit = true;
         }
 
+        Capture *capture = doc.selected();
         bgfx::ViewId next = 0;
         const auto rect = ui.viewport;
         const float gray = ui.background;
         if (capture && hg::GetWidth(rect) > 0 && hg::GetHeight(rect) > 0) {
             const float aspect = float(hg::GetWidth(rect)) / hg::GetHeight(rect);
-            auto &camera = capture->camera;
+            auto &camera = doc.original->camera;
+            if (doc.show_result) capture->splat.SetOpacity(doc.original->splat.GetOpacity());
             if (loaded || action == Action::reset || action == Action::frame)
                 camera.frame(aspect, action != Action::frame);
             if (options.smoke) {
@@ -206,7 +248,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
             } else {
-                navigate(camera, rect, focused && action == Action::none && !loaded && ui.error.empty(),
+                navigate(camera, rect, focused && action == Action::none && !loaded && doc.error.empty(),
                     hg::time_to_sec_f(elapsed), ui.inertia);
             }
 
@@ -234,22 +276,23 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 }
             }
         } else {
-            if (capture) capture->camera.motion.reset();
+            if (doc.original) doc.original->camera.motion.reset();
             hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
             bgfx::touch(next++);
         }
         bgfx::setViewClear(next, BGFX_CLEAR_NONE);
         hg::ImGuiEndFrame(next);
-        if (frames == 5 && !options.screenshot.empty())
+        if (frames == 5 && !options.screenshot.empty() && !doc.busy())
             bgfx::requestScreenShot(BGFX_INVALID_HANDLE, options.screenshot.c_str());
         bgfx::frame();
         hg::EndProfilerFrame();
+        if (doc.busy()) continue;
         ++frames;
         if (options.smoke) {
             if (smoke_failed && (options.screenshot.empty() || frames >= 8)) break;
             if (frames == 9) hg::SetWindowClientSize(window, 900, 600);
             if (frames == 16) {
-                if (!capture || client_w != 900 || client_h != 600) {
+                if (!capture || (options.reduce && !doc.optimized) || client_w != 900 || client_h != 600) {
                     std::cerr << "Smoke test failed to resize the window with an active capture.\n";
                     break;
                 }
@@ -262,7 +305,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     }
 
     hg::DestroySceneGaussianSplatRenderContext(context);
-    capture.reset();
+    doc.close();
     hg::DestroyForwardPipeline(pipeline);
     hg::ImGuiShutdown();
     return result;
@@ -273,13 +316,18 @@ int launch(const std::vector<std::string> &args) {
     for (size_t i = 0; i < args.size(); ++i) {
         const auto &arg = args[i];
         if (arg == "--smoke") options.smoke = true;
+        else if (arg == "--smoke-reduce") options.smoke = options.reduce = true;
         else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
-            std::cerr << "Usage: harfang-splat-viewer [capture.hgs] [--smoke] [--screenshot output-stem]\n";
+            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--smoke|--smoke-reduce] [--screenshot output-stem]\n";
             return arg == "--help" ? 0 : 2;
         }
     }
+    // Window initialization can switch the working directory to the app bundle.
+    for (auto *path : {&options.file, &options.screenshot})
+        if (!path->empty() && !hg::IsPathAbsolute(*path))
+            *path = hg::PathJoin(hg::GetCurrentWorkingDirectory(), *path);
     const auto assets = asset_directory();
     if (assets.empty() || !hg::AddAssetsFolder(assets.c_str())) {
         startup_error("Cannot mount compiled assets at " + assets + ". Rebuild viewer_assets.", options.smoke);
@@ -289,7 +337,7 @@ int launch(const std::vector<std::string> &args) {
     hg::SetHiDPIMode(hg::HDPIM_Enabled);
     hg::WindowSystemInit();
     hg::InputInit();
-    auto window = hg::RenderInit(title, 1160, 720, HG_DEFAULT_RENDERER_TYPE, BGFX_RESET_VSYNC);
+    auto window = hg::RenderInit(title, 1200, 780, HG_DEFAULT_RENDERER_TYPE, BGFX_RESET_VSYNC);
     int status = 1;
     if (window) {
         status = run(window, options, assets);
