@@ -46,7 +46,16 @@ install/
   core-package/    core/gaussian_splatting/ and core/shader/
 ```
 
-Run these commands from the viewer repository. Set `-DHG_DIST=/path/to/install` on the first command for another distribution root. To use separate locations, set `HG_CPPSDK_PATH`, `HG_ASSETC_PATH` (the executable), and `HG_CORE_PACKAGE_PATH` (the directory containing `core/`).
+For a clean Release build, run [rebuild.sh](rebuild.sh) from the viewer repository.
+
+```sh
+./rebuild.sh
+open "dist/dev/HARFANG Splat Viewer.app"
+```
+
+The script uses the installed SDK, compiles the assets, runs CTest and replaces the development app only after a successful install. Each run uses a fresh directory under `build/`. A failed run keeps that directory for troubleshooting. Use `./rebuild.sh --no-gpu` without a graphical session. Set `HG_DIST` to change the distribution root or use `HG_CPPSDK_PATH`, `HG_ASSETC_PATH` and `HG_CORE_PACKAGE_PATH` for separate locations.
+
+For incremental development, use CMake directly. Pass `-DHG_DIST=/path/to/install` on the first command to select another SDK distribution.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVIEWER_GPU_TESTS=ON
@@ -58,7 +67,25 @@ open "dist/dev/HARFANG Splat Viewer.app"
 
 The `viewer_assets` target stages the shader sources and project assets in `build/asset_input`, runs `assetc`, then copies the runtime files into the app. The `viewer_reducer` target stages the standalone GaussSimplify executable, OpenMP runtime and third-party notices. The installed bundle also includes the compiled shaders, font, sample and SDK runtime libraries. It runs independently of the SDK and the build directory.
 
-**macOS release 0.2.0** · Apple accepted the arm64 build with the [blue owl eye icon](specifications/ICON.md) on December 19, 2026. The release archive is `harfang-splat-viewer-0.2.0-macos-arm64.zip`. Its app includes the notarization ticket. The commands above install development builds separately in `dist/dev` to preserve the signed release in `dist`. Rebuilding or changing the app requires a new signature and notarization for distribution.
+## Notarize a macOS release
+
+[notarize.sh](notarize.sh) works on a copy of the app in `dist/dev/`. It requires Xcode's command-line tools, a Developer ID Application certificate with its private key and a `notarytool` Keychain profile. It selects the only valid Developer ID Application identity and defaults to the existing `martian-melodies-notary` profile. Set `IDENTITY` to the full certificate name when several are available, or `NOTARY_PROFILE` to use another profile.
+
+```sh
+./notarize.sh --check
+```
+
+This optional check queries Apple to verify access, signs a temporary copy without a timestamp and tests the extracted ZIP. It leaves the development and release apps unchanged. To submit the build to Apple, run the script without arguments.
+
+```sh
+./notarize.sh
+```
+
+The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
+
+The verified app, versioned ZIP and SHA-256 checksum go in `dist/`. The signed submission, Apple log and any replaced release files stay under `build/notarization/<submission-id>/`. If waiting is interrupted, keep that directory and run `./notarize.sh --resume <submission-id>` with the ID printed by the script. This reuses the signed copy without another upload.
+
+**macOS release 0.2.0** · Apple accepted the arm64 build with the [blue owl eye icon](specifications/ICON.md) on December 19, 2026. The release archive is `harfang-splat-viewer-0.2.0-macos-arm64.zip`. Its app includes the notarization ticket.
 
 ## Build on Windows x64
 
