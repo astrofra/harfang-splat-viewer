@@ -1,0 +1,53 @@
+{
+  "title": "HARFANG Splat Viewer",
+  "overview": {
+    "section": "Overview",
+    "title": "How many splats do you need?",
+    "intro": "Use HARFANG Splat Viewer to see how far you can reduce a Gaussian splat capture before fine details disappear. Set `Max splats`, click `Optimize` and press `C` to compare both versions from the same viewpoint.",
+    "views": [
+      {
+        "mode": "color",
+        "title": "Color",
+        "text": "Zoom in on the tips of the leaves. As you switch between versions, look for gaps or soft edges along their outlines."
+      },
+      {
+        "mode": "depth",
+        "title": "Depth",
+        "text": "Depth runs from yellow (near) to violet (far). The yellow leaf at the top right sits in front of the blue leaves below it."
+      },
+      {
+        "mode": "size",
+        "title": "Projected size",
+        "text": "Yellow indicates a larger footprint on screen. The splats on the pot tend to cover more pixels than those on the leaves."
+      }
+    ],
+    "result": "Houseplant went from 113,648 to 50,000 splats (1.87 to 0.83 MiB). Export either version as HGS2 or PLY.",
+    "credit": "Houseplant by Marcel Padilla",
+    "source": "https://github.com/marcelpadilla/splats/tree/c3e5ec0a8ddb3ab26f28a067a29d272fe1a23411/data/plant",
+    "license": "CC BY 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "cli": {
+    "section": "Automation",
+    "title": "Command line for AI agents",
+    "intro": "One JSON job renders several views of a capture. To reproduce the three PNGs on page 2, run this example from the repository root with the macOS development build and an active GPU session.",
+    "steps": [
+      {
+        "title": "Send the job",
+        "text": "Use `--render -` for stdin. For your own capture, replace `@houseplant` with its path and omit `clip`. With `--render job.json`, paths resolve relative to the job file. Use a new `output_dir` each time."
+      },
+      {
+        "title": "Read the response",
+        "text": "Parse stdout as JSON. On exit 0, check `blank_frames` in each entry of `outputs` before opening its `path`. Exit 2 means invalid input. Exit 1 means a runtime failure. Read `error` and stderr for details."
+      },
+      {
+        "title": "Refine the view",
+        "text": "Open the file at `manifest`. From `frames.color[0]`, copy `eye`, `target` and `fov` into the next job’s `camera`. Copy `clip` to the top level. Reduce `fov` for a closer look."
+      }
+    ],
+    "reference": "JSON render job reference",
+    "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
+    "motion": "Image sequence and H.264 example",
+    "motionURL": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/motion.json"
+  }
+}

@@ -1,0 +1,220 @@
+// Native InDesign layout. Measurements and type sizes are in PostScript points.
+function buildViewerGuide(res, staging, book) {
+    var width = 840, height = 546, left = 48, right = width - left, column = 248;
+    var output = staging ? Folder(staging) : Folder(res.parent.fsName + "/documentation");
+    var editable = File(res.fsName + "/" + book.stem + ".indd");
+    var indd = staging ? File(output.fsName + "/" + editable.name) : editable;
+    var pdf = File(output.fsName + "/" + book.stem + ".pdf");
+    var script = app.scriptPreferences, exportPrefs = app.pdfExportPreferences;
+    var interaction = script.userInteractionLevel, unit = script.measurementUnit;
+    var range = exportPrefs.pageRange, view = exportPrefs.viewPDF;
+    var doc, preset, art, type, none, ink, blue, rule, wash, token, styles = {};
+
+    function rgb(name, values) {
+        return doc.colors.add({name: name, model: ColorModel.PROCESS, space: ColorSpace.RGB, colorValue: values});
+    }
+
+    function style(name, face, size, leading, color, tracking, alignRight) {
+        var font = app.fonts.itemByName(face);
+        if (!font.isValid || font.status !== FontStatus.INSTALLED) throw Error("Missing font: " + face);
+        styles[name] = doc.paragraphStyles.add({
+            name: name, appliedFont: font,
+            pointSize: size, leading: leading, fillColor: color,
+            justification: alignRight ? Justification.RIGHT_ALIGN : Justification.LEFT_ALIGN,
+            tracking: tracking || 0, ligatures: false, hyphenation: false,
+            spaceBefore: 0, spaceAfter: 0, alignToBaseline: false,
+            composer: "Adobe Single-line Composer"
+        });
+    }
+
+    function codeStyles() {
+        style("Shell", "IBM Plex Mono\tLight", 12, 16.4, ink);
+        styles.Shell.horizontalScale = 88;
+        styles.JSON = doc.paragraphStyles.add({name: "JSON", basedOn: styles.Shell});
+
+        // Native GREP styles also reapply when the example is edited in InDesign.
+        function highlight(name, expression, color) {
+            var character = doc.characterStyles.add({name: name, fillColor: color});
+            styles.JSON.nestedGrepStyles.add({appliedCharacterStyle: character, grepExpression: expression});
+        }
+        // Explicit quote classes keep InDesign's GREP parser on straight JSON quotes.
+        var quoted = '["](?:[^"\\\\]|\\\\.)*["]';
+        var start = '(?:^|[:,\\[])\\h*\\K', end = '(?=\\h*(?:[,}\\]]|$))';
+        highlight("JSON key", quoted + '(?=\\h*:)', blue);
+        highlight("JSON string", start + quoted + end, rgb("Teal", [0, 100, 79]));
+        highlight("JSON literal", start + '(?:-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|true|false|null)' + end,
+                  rgb("Plum", [122, 60, 124]));
+    }
+
+    function typography() {
+        ink = rgb("Ink", [26, 36, 44]);
+        blue = rgb("HARFANG blue", [0, 94, 139]);
+        rule = rgb("Hairline", [193, 205, 211]);
+        wash = rgb("Code background", [242, 246, 248]);
+        var condensed = "Roboto Condensed\tLight";
+        style("Section", condensed, 10.5, 13, blue, 105, true);
+        style("Title", "Roboto\tThin", 40, 47, ink, -15);
+        style("Introduction", "Roboto\tLight", 13.8, 19, ink);
+        style("Heading", condensed, 18, 22, ink);
+        style("Body", "Roboto\tLight", 12.1, 16, ink);
+        style("Result", "Roboto\tLight", 12.6, 16, blue);
+        codeStyles();
+        style("Link", condensed, 11, 14, blue);
+        style("Folio", "Roboto Condensed\tThin", 21, 24, ink, 0, true);
+        token = doc.characterStyles.add({name: "Control or parameter",
+            appliedFont: app.fonts.itemByName(condensed), fillColor: blue, noBreak: true});
+    }
+
+    // Baselines, rather than frame tops, align different typefaces across the page.
+    function text(page, name, kind, value, x, baseline, w, lines) {
+        var format = styles[kind], size = format.pointSize;
+        var bottom = baseline + (lines - 1) * format.leading + size * 0.37;
+        var frame = page.textFrames.add({
+            name: name, itemLayer: type, geometricBounds: [baseline - size, x, bottom, x + w],
+            strokeWeight: 0, strokeColor: none, fillColor: none
+        });
+        frame.textFramePreferences.properties = {
+            insetSpacing: [0, 0, 0, 0], ignoreWrap: true,
+            firstBaselineOffset: FirstBaseline.FIXED_HEIGHT, minimumFirstBaselineOffset: size
+        };
+        if (typeof value === "string") value = value.replace(/\n/g, "\r");
+        var parts = kind === "Shell" || kind === "Folio" ? [value] : value.split("`");
+        if (parts.length % 2 !== 1) throw Error("Unclosed inline code in " + name);
+        frame.contents = parts.length === 1 ? parts[0] : parts.join("");
+        frame.parentStory.texts[0].applyParagraphStyle(format, true);
+        if (parts.length === 1) return frame;
+        for (var i = 1, start = parts[0].length; i < parts.length; i += 2) {
+            var end = start + parts[i].length;
+            frame.parentStory.characters.itemByRange(start, end - 1).appliedCharacterStyle = token;
+            start = end + parts[i + 1].length;
+        }
+        return frame;
+    }
+
+    function box(page, name, x, y, w, h, color) {
+        return page.rectangles.add({name: name, itemLayer: art, geometricBounds: [y, x, y + h, x + w],
+                                    fillColor: color, strokeColor: none, strokeWeight: 0});
+    }
+
+    function image(page, name, x, y, w, h) {
+        var file = File(res.fsName + "/images/" + name + ".png");
+        if (!file.exists) throw Error("Missing screenshot: " + file.fsName);
+        var frame = box(page, name, x, y, w, h, none);
+        var placed = frame.place(file)[0], bounds = placed.geometricBounds;
+        if (Math.abs((bounds[3] - bounds[1]) / (bounds[2] - bounds[0]) - w / h) > 0.001)
+            throw Error("Unexpected aspect ratio for " + file.name + ". Check the screenshot before publishing.");
+        frame.fit(FitOptions.PROPORTIONALLY);
+        frame.fit(FitOptions.CENTER_CONTENT);
+        placed.itemLink.unlink(); // Embed the image so the INDD can be moved on its own.
+    }
+
+    function link(page, label, url, x, w) {
+        var frame = text(page, label, "Link", label, x, 516, w, 1);
+        var source = doc.hyperlinkTextSources.add(frame.parentStory.texts[0]);
+        doc.hyperlinks.add(source, doc.hyperlinkURLDestinations.add(url), {name: label, visible: false});
+    }
+
+    function pageHeader(page, section) {
+        text(page, "Section", "Section", section.section.toUpperCase(), right - 200, 36, 200, 1);
+        text(page, "Title", "Title", section.title, left - 1, 100, right - left + 1, 1);
+        text(page, "Introduction", "Introduction", section.intro, left, 131, right - left, 2);
+        box(page, "Bottom rule", left, 491, right - left, 0.5, rule);
+        text(page, "Page number", "Folio", SpecialCharacters.AUTO_PAGE_NUMBER, right - 50, 518, 50, 1);
+    }
+
+    function overview(page, copy) {
+        pageHeader(page, copy);
+        box(page, "Figure background", left, 173, right - left, 178, rgb("Viewport", [33, 33, 33]));
+        for (var i = 0; i < copy.views.length; ++i) {
+            var item = copy.views[i], x = left + column * i;
+            image(page, item.mode, x, 173, column, 178);
+            text(page, item.mode + " title", "Heading", item.title, x, 380, column - 12, 1);
+            text(page, item.mode + " caption", "Body", item.text, x, 402, column - 19, 4);
+        }
+        text(page, "Reduction", "Result", copy.result, left, 474, right - left, 1);
+        link(page, copy.credit, copy.source, left, 135);
+        link(page, copy.license, copy.licenseURL, left + 143, 75);
+    }
+
+    function automation(page, copy) {
+        pageHeader(page, copy);
+        box(page, "Shell background", left, 173, 356, 296, wash);
+        var sample = text(page, "Shell example", "Shell", copy.example, left + 20, 200, 322, 16);
+        var lines = copy.example.split("\n"), inJob = false;
+        for (var n = 0; n < lines.length; ++n) {
+            if (lines[n] === "JSON") inJob = false;
+            if (inJob) sample.parentStory.paragraphs[n].applyParagraphStyle(styles.JSON, true);
+            if (/<<['"]?JSON['"]?$/.test(lines[n])) inJob = true;
+        }
+        for (var i = 0; i < copy.steps.length; ++i) {
+            var step = copy.steps[i], y = 189 + i * 101;
+            text(page, step.title, "Heading", step.title, 440, y, right - 440, 1);
+            text(page, step.title + " details", "Body", step.text, 440, y + 23, right - 440, 4);
+        }
+        link(page, copy.reference, copy.url, left, 130);
+        link(page, copy.motion, copy.motionURL, left + 143, 240);
+    }
+
+    try {
+        for (var k = 0; k < app.documents.length; ++k) {
+            var open = app.documents[k];
+            if (open.saved && open.fullName.fsName === editable.fsName)
+                throw Error("Close the generated document before rebuilding. Save any manual edits under another name.");
+        }
+        if (!output.exists && !output.create()) throw Error("Cannot create " + output.fsName);
+        script.userInteractionLevel = UserInteractionLevels.NEVER_INTERACT;
+        script.measurementUnit = MeasurementUnits.POINTS;
+        doc = app.documents.add(false);
+        doc.documentPreferences.properties = {facingPages: false, pageWidth: width, pageHeight: height, pagesPerDocument: 3};
+        doc.sections[0].pageNumberStyle = PageNumberStyle.ARABIC;
+        doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
+        doc.zeroPoint = [0, 0];
+        doc.textPreferences.typographersQuotes = false;
+        doc.metadataPreferences.documentTitle = book.title + " " + book.version + " | User guide";
+        doc.metadataPreferences.description = "Inspecting Gaussian splats and rendering snapshots from JSON jobs.";
+        doc.layers[0].name = "Illustrations";
+        art = doc.layers[0];
+        type = doc.layers.add({name: "Text"});
+        none = doc.swatches[0];
+        typography();
+        for (var p = 0; p < 3; ++p) {
+            var page = doc.pages[p], m = p === 0 ? 0 : left;
+            page.marginPreferences.properties = {top: m, bottom: m, left: m, right: m};
+            doc.bookmarks.add(page, {name: [book.title, book.overview.title, book.cli.title][p]});
+        }
+        image(doc.pages[0], "viewer", 0, 0, width, height);
+        overview(doc.pages[1], book.overview);
+        automation(doc.pages[2], book.cli);
+        doc.recompose();
+        var frames = doc.textFrames.everyItem().getElements();
+        for (var j = 0; j < frames.length; ++j) {
+            if (frames[j].overflows) throw Error("Overset text on page " + frames[j].parentPage.name + ": " + frames[j].name);
+        }
+        preset = app.pdfExportPresets.add({name: "Splat Viewer " + new Date().getTime()});
+        preset.properties = {
+            acrobatCompatibility: AcrobatCompatibility.ACROBAT_7,
+            pdfColorSpace: PDFColorSpace.UNCHANGED_COLOR_SPACE, subsetFontsBelow: 100,
+            colorBitmapCompression: BitmapCompression.ZIP, colorBitmapSampling: Sampling.NONE,
+            grayscaleBitmapCompression: BitmapCompression.ZIP, grayscaleBitmapSampling: Sampling.NONE,
+            cropMarks: false, bleedMarks: false, registrationMarks: false, colorBars: false,
+            pageInformationMarks: false, useDocumentBleedWithPDF: false, includeSlugWithPDF: false,
+            bleedTop: 0, bleedBottom: 0, bleedInside: 0, bleedOutside: 0,
+            exportReaderSpreads: false, exportAsSinglePages: false, includeHyperlinks: true, includeBookmarks: true,
+            pdfPageLayout: PageLayoutOptions.SINGLE_PAGE, pdfMagnification: PdfMagnificationOptions.FIT_PAGE
+        };
+        exportPrefs.pageRange = PageRange.ALL_PAGES;
+        exportPrefs.viewPDF = false;
+        doc.save(indd);
+        doc.exportFile(ExportFormat.PDF_TYPE, pdf, false, preset);
+        return "InDesign " + app.version + " exported " + doc.pages.length + " pages.";
+    } catch (problem) {
+        throw Error(problem.message + " (layout line " + problem.line + ")");
+    } finally {
+        if (doc && doc.isValid) doc.close(SaveOptions.NO);
+        if (preset && preset.isValid) preset.remove();
+        exportPrefs.pageRange = range;
+        exportPrefs.viewPDF = view;
+        script.measurementUnit = unit;
+        script.userInteractionLevel = interaction;
+    }
+}
