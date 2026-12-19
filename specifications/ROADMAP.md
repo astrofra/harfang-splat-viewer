@@ -25,7 +25,7 @@ Users can also convert the original without optimizing it. Each optimization sta
 | **M3 · Optimization** | Splat budget, SH degree limit, GaussSimplify, cancellation, and fixed-camera comparison. | Reduce Houseplant from 113,648 to 50,000 splats. Try a different budget starting from the original. Check SH3 and antialiasing on Saari. |
 | **M4 · First usable release** | Export the original or the optimized result as PLY or HGS2. | Reopen both files. Check count, coordinate frame, color, SH, and antialiasing. A failed write leaves the destination intact. |
 | **M5 · Interchange formats** | SPLAT and SPZ v3 export, warnings about data loss, and independent validation. | Open each output in HARFANG and an independent reader. Confirm that SPLAT drops higher SH bands and that SPZ preserves the antialiasing flag. |
-| **M6 · Version 1.0** | Standalone packages, regression tests, and an English user guide. | On every supported platform, install outside the development tree. Open, optimize, export, and reopen a capture without the SDK or a network connection. |
+| **M6 · Version 1.0** | Windows x64 installer built with Inno Setup, standalone macOS package, regression tests, and an English user guide. | Install outside the development tree. Open, optimize, export, and reopen a capture offline without the SDK. On Windows, also test an upgrade and uninstall. |
 
 **Suggested sequence** — M0 through M4 deliver the first complete workflow. Test SPZ encoding on a small, known dataset during M2 to identify compatibility issues ahead of M5. Start with macOS on Apple Silicon using Metal, then validate Windows x64 using Direct3D 11. These are the platforms covered by the engine’s local reference tests.
 
@@ -108,9 +108,17 @@ Read the validated version with `hg::ReadGaussianSplatDataFromFile`. Export the 
 
 Write a temporary file next to the destination and reopen it with the corresponding reader. After confirming any overwrite with the user, replace the destination atomically. Reject any destination that resolves to the source file, including aliases. If export fails, preserve the previous file and explain how to resolve the error.
 
+### M6 · Build the Windows installer with Inno Setup
+
+Add a Windows-only `installer` target to the viewer’s CMake project. It should produce a single offline installer named `Harfang-Splat-Viewer-<version>-win64-Setup.exe` from a clean Release install. The [Windows packaging steps](INTEGRATION_SDK.md#windows-x64-installer) specify the files to include and how to invoke the compiler.
+
+Use an English setup wizard with a Start menu shortcut and an optional desktop shortcut. Preserve existing file associations. Keep settings, caches, captures, and exports outside the installation directory so upgrades and removal leave user data intact.
+
 ## Version 1.0 acceptance checklist
 
 - [ ] Install the viewer on a machine without the source trees or development SDK. Test a path containing spaces and accented characters.
+- [ ] Run the Inno Setup installer on a clean Windows x64 machine offline. Launch from the Start menu, reduce Houseplant to 50,000 splats, export it, and reopen the result.
+- [ ] Upgrade over the previous Windows release. Verify that only one application entry remains and preferences survive. Uninstall and check that application files and shortcuts are gone while user captures and exports remain intact.
 - [ ] Open every input format with and without optimization. Test `0 = all`, a smaller target, an oversized target, cancellation, and a missing reducer.
 - [ ] Reopen each exported format. Use a known asymmetric dataset to check count, axes, opacity, quaternion equivalence up to sign, SH bands, and antialiasing according to each format’s capabilities.
 - [ ] Compare fixed views and an orbit around Houseplant (SH0) and Saari (SH3). Measure load time, reduction time, output size, memory use, and frame time on the same machine. Inspect silhouettes, holes, and view-dependent color changes.

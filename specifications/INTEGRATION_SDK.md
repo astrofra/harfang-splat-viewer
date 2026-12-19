@@ -128,6 +128,21 @@ printf '%s\n' "$work/plant.hgs"
 
 An equivalent test `.meta` file sets `profiles.default` to use `type = gaussian-splat`, `storage = float32`, `reduction = gauss-simplify`, `max-count = 50000`, `sh-degree = 3`, and `normalize = false`. Calling `gsplatc` directly for a single file avoids creating this metadata. It invokes the fork with `--metric appearance --opacity-mode coverage --prune-threshold 0` and restores source provenance and the antialiasing flag when writing HGS2.
 
+### Windows x64 installer
+
+For M6, add a Windows-only CMake target named `installer` to the viewer repository. The planned release command assumes a configured x64 build linked against the installed Windows SDK.
+
+```powershell
+cmake --build build/viewer --config Release --target installer
+```
+
+1. **Stage the release.** Build the viewer and its Direct3D 11 assets. Run `cmake --install build/viewer --config Release --component viewer --prefix build/package/win64` into an empty staging directory. Keep packaging independent of HARFANG and Studio source trees.
+2. **Check the payload.** Include the viewer executable, compiled assets, `gsplatc.exe`, `gauss_simplify.exe`, required DLLs (including the MSVC and OpenMP runtimes where needed), the project license, and third-party notices. Check that each executable can resolve its dependencies offline. Exclude SDK headers, build tools such as `assetc` and `shaderc`, source assets, and temporary files.
+3. **Generate the script.** Use CMake’s `configure_file(... @ONLY)` to generate `install.iss` from a viewer-owned `packaging/windows/install.iss.in`. Set `AppVersion` from `PROJECT_VERSION`. Assign a unique [Inno Setup AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) to the viewer and keep it stable across upgrades. Set both `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` to `x64compatible`. Package only the verified staging directory.
+4. **Compile and verify.** Locate the [Inno Setup command-line compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm) (`ISCC.exe`) on the Windows packaging machine. Run it on the generated script and write `Harfang-Splat-Viewer-<version>-win64-Setup.exe` to `build/package/`. Fail the installer target if the compiler or a required file is missing, compilation fails, or no fresh installer appears. Ordinary viewer builds should work without Inno Setup.
+
+Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist). The installer is a planned deliverable. The macOS tests below cover SDK integration and conversion only.
+
 ## 4. Test results and limitations
 
 The reference environment used HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABGen `bbfd559`, Apple Clang 15, CMake 4.5.1, Ninja, and Dear ImGui 1.87. The tests used a fresh Release build of the SDK and the existing conversion tools in `install/assetc`. The installed reducer reports version 0.2.0. HARFANG pins the Astrofra `harfang-quality` fork to `ba1d478439ba9d50cb910310373a0c34f3224889`.
