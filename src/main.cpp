@@ -21,9 +21,8 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #else
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
 namespace {
@@ -35,6 +34,16 @@ struct Options {
     std::string file, screenshot;
     bool smoke = false;
 };
+
+void startup_error(const std::string &message, bool smoke) {
+    std::cerr << message << '\n';
+#ifdef _WIN32
+    // Explorer launches the GUI without a console. Automated tests must never block on a dialog.
+    if (!smoke) MessageBoxW(nullptr, hg::utf8_to_wchar(message).c_str(), L"HARFANG Splat Viewer", MB_OK | MB_ICONERROR);
+#else
+    (void)smoke;
+#endif
+}
 
 std::string asset_directory() {
 #ifdef __APPLE__
@@ -69,18 +78,16 @@ void on_drop(const hg::Window *, int count, const char **files) {
     if (count > 0) dropped_file = files[0];
 }
 
-void navigate(Camera &camera, const hg::iRect &rect, bool focused, bool &dragging) {
+void navigate(Camera &camera, const hg::iRect &rect, bool active, float seconds, bool inertia) {
     const auto &io = ImGui::GetIO();
     const float x = io.MousePos.x - rect.sx, y = io.MousePos.y - rect.sy;
     const float w = float(hg::GetWidth(rect)), h = float(hg::GetHeight(rect));
-    if (!focused || io.WantCaptureMouse || x < 0 || y < 0 || x >= w || y >= h) {
-        dragging = false;
+    if (!active || io.WantCaptureMouse || x < 0 || y < 0 || x >= w || y >= h) {
+        camera.motion.reset();
         return;
     }
-    const bool held = io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2];
-    camera.orbit.Update(dragging && io.MouseDown[0], dragging && (io.MouseDown[1] || io.MouseDown[2]),
-        x, y, io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h, vertical_fov);
-    dragging = held;
+    camera.motion.update(camera.orbit, {x, y, io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h,
+        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]}, seconds, inertia, vertical_fov);
 }
 
 std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
@@ -102,7 +109,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     const auto program = hg::LoadProgramFromAssets("core/shader/imgui");
     const auto image_program = hg::LoadProgramFromAssets("core/shader/imgui_image");
     if (!font.GetSize() || !bgfx::isValid(program) || !bgfx::isValid(image_program)) {
-        std::cerr << "Missing UI font or compiled ImGui shaders in " << assets << ". Rebuild viewer_assets.\n";
+        startup_error("Missing UI font or compiled ImGui shaders in " + assets + ". Rebuild viewer_assets.", options.smoke);
         if (bgfx::isValid(program)) bgfx::destroy(program);
         if (bgfx::isValid(image_program)) bgfx::destroy(image_program);
         return 1;
@@ -120,7 +127,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     hg::Mouse mouse;
     hg::Keyboard keyboard;
     int width = 0, height = 0, frames = 0;
-    bool dragging = false, quit = false, smoke_failed = false;
+    bool quit = false, smoke_failed = false;
     int result = options.smoke ? 1 : 0;
     hg::reset_clock();
 
@@ -129,7 +136,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         int w, h, client_w, client_h;
         if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
             !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
-            dragging = false;
+            if (capture) capture->camera.motion.reset();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -151,7 +158,6 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             pending.clear();
             if (loaded) {
                 hg::SetWindowTitle(window, hg::CutFilePath(capture->path) + " - " + title);
-                dragging = false;
             } else {
                 std::cerr << ui.error << '\n';
                 if (options.smoke) smoke_failed = true;
@@ -160,7 +166,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
 
         mouse.Update();
         keyboard.Update();
-        const auto dt = std::max<hg::time_ns>(1, std::min(hg::tick_clock(), hg::time_from_ms(100)));
+        const auto elapsed = hg::tick_clock();
+        const auto dt = std::max<hg::time_ns>(1, std::min(elapsed, hg::time_from_ms(100)));
         hg::ImGuiBeginFrame(w, h, dt, mouse.GetState(), keyboard.GetState(), {float(w) / client_w, float(h) / client_h});
         auto action = ui.draw(capture.get(), context);
         const bool focused = hg::WindowHasFocus(window);
@@ -169,12 +176,12 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             if ((io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
             if (keyboard.Pressed(hg::K_R)) action = Action::reset;
+            if (keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
         }
         if (action == Action::open) {
             std::string path;
             if (hg::OpenFileDialog("Open Gaussian Splat", {{"HARFANG Gaussian Splat", "*.hgs"}}, path))
                 pending = path;
-            dragging = false;
         } else if (action == Action::sample) {
             pending = sample;
         } else if (action == Action::close) {
@@ -192,11 +199,15 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             auto &camera = capture->camera;
             if (loaded || action == Action::reset || action == Action::frame)
                 camera.frame(aspect, action != Action::frame);
-            navigate(camera, rect, focused && !options.smoke, dragging);
             if (options.smoke) {
-                if (frames == 7) camera.orbit.Update(true, false, 320, 180, 35, 18, 1, 640, 360);
+                const bool drag = frames == 6 || frames == 7;
+                camera.motion.update(camera.orbit, {320, 180, 35, 18, frames == 9 ? 1.f : 0.f,
+                    640, 360, drag, false}, 1.f / 60.f, ui.inertia, vertical_fov);
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
+            } else {
+                navigate(camera, rect, focused && action == Action::none && !loaded && ui.error.empty(),
+                    hg::time_to_sec_f(elapsed), ui.inertia);
             }
 
             capture->scene.canvas.color = {gray, gray, gray};
@@ -223,6 +234,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 }
             }
         } else {
+            if (capture) capture->camera.motion.reset();
             hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
             bgfx::touch(next++);
         }
@@ -256,14 +268,12 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     return result;
 }
 
-} // namespace
-
-int main(int argc, char **argv) {
+int launch(const std::vector<std::string> &args) {
     Options options;
-    for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
+    for (size_t i = 0; i < args.size(); ++i) {
+        const auto &arg = args[i];
         if (arg == "--smoke") options.smoke = true;
-        else if (arg == "--screenshot" && i + 1 < argc) options.screenshot = argv[++i];
+        else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
             std::cerr << "Usage: harfang-splat-viewer [capture.hgs] [--smoke] [--screenshot output-stem]\n";
@@ -272,7 +282,7 @@ int main(int argc, char **argv) {
     }
     const auto assets = asset_directory();
     if (assets.empty() || !hg::AddAssetsFolder(assets.c_str())) {
-        std::cerr << "Cannot mount compiled assets at " << assets << ". Rebuild viewer_assets.\n";
+        startup_error("Cannot mount compiled assets at " + assets + ". Rebuild viewer_assets.", options.smoke);
         return 1;
     }
     hg::InitPlatform();
@@ -286,10 +296,28 @@ int main(int argc, char **argv) {
         hg::RenderShutdown();
         hg::DestroyWindow(window);
     } else {
-        std::cerr << "Could not open a window with the " << HG_GRAPHIC_API << " renderer.\n";
+        startup_error("Could not open a window with the " HG_GRAPHIC_API " renderer.", options.smoke);
     }
     hg::InputShutdown();
     hg::WindowSystemShutdown();
     hg::RemoveAssetsFolder(assets.c_str());
     return status;
 }
+
+} // namespace
+
+#ifdef _WIN32
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    int count = 0;
+    auto wide = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!wide) return 2;
+    std::vector<std::string> args;
+    for (int i = 1; i < count; ++i) args.push_back(hg::wchar_to_utf8(wide[i]));
+    LocalFree(wide);
+    return launch(args);
+}
+#else
+int main(int argc, char **argv) {
+    return launch(std::vector<std::string>(argv + 1, argv + argc));
+}
+#endif

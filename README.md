@@ -1,8 +1,8 @@
-# HARFANG Splat Viewer
+# <img src="packaging/icon/harfang-splat-viewer-v4-1024.png" width="48" height="48" alt=""> HARFANG Splat Viewer
 
 Open a native HARFANG Gaussian splat capture (`.hgs`, HGS2) and inspect it in a single window. The viewer uses C++14, the installed HARFANG SDK, the classic Forward pipeline, and Dear ImGui.
 
-**First implementation milestone (M0–M1)** · Tested on macOS with Apple Silicon and Metal. The Windows Direct3D 11 configuration still needs testing. Direct PLY, SPLAT, and SPZ import, optimization, export, and the Inno Setup installer are on the [development roadmap](specifications/ROADMAP.md).
+**Version 0.2.0** · Tested on macOS with Apple Silicon and Metal. The [Windows x64 port](specifications/WINDOWS.md) is ready for native build and Direct3D 11 testing. The [live H.264 recording specification](specifications/LIVE_RECORDING.md) describes the planned FFmpeg integration. Direct PLY, SPLAT and SPZ import, optimization, export and the Inno Setup installer are on the [development roadmap](specifications/ROADMAP.md).
 
 ![Houseplant in the Metal viewport with capture statistics and display controls](specifications/screenshots/houseplant.png)
 
@@ -16,8 +16,11 @@ Launch the application to see *Houseplant* by Marcel Padilla. Drop an HGS2 file 
 | Orbit | Drag with the left mouse button |
 | Pan | Drag with the middle or right mouse button |
 | Zoom | Scroll |
+| Toggle camera inertia | I, the **Inertia** checkbox or **View → Inertia** |
 | Fit the capture and keep the current orientation | F |
 | Restore the initial orientation and framing | R |
+
+**Inertia** starts enabled. Orbit and pan ease into a drag and coast briefly on release. The wheel moves smoothly towards the requested distance. Reverse the wheel to cancel pending travel. Turn inertia off for direct tracking and immediate stops. Framing, resetting the view and leaving the viewport clear any remaining motion.
 
 Use **View → Inspector** to toggle the side panel. Change the background or opacity, or choose **Points (debug)** for a reduced preview. These display controls leave the file unchanged. Loading is synchronous in this version. Keep the file accessible while it is open because HARFANG can read it again when switching display modes.
 
@@ -39,18 +42,30 @@ Run these commands from the viewer repository. Set `-DHG_DIST=/path/to/install` 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVIEWER_GPU_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix "$PWD/dist" --config Release --component viewer
-open "dist/HARFANG Splat Viewer.app"
+cmake --install build --prefix "$PWD/dist/dev" --config Release --component viewer
+open "dist/dev/HARFANG Splat Viewer.app"
 ```
 
 The `viewer_assets` target stages the shader sources and project assets in `build/asset_input`, runs `assetc`, then copies the runtime files into the app. The installed bundle includes the compiled shaders, font, sample, and SDK runtime libraries. It runs independently of the SDK and the build directory.
 
+**macOS release 0.2.0** · Apple accepted the arm64 build with the [blue owl eye icon](specifications/ICON.md) on December 19, 2026. The release archive is `harfang-splat-viewer-0.2.0-macos-arm64.zip`. Its app includes the notarization ticket. The commands above install development builds separately in `dist/dev` to preserve the signed release in `dist`. Rebuilding or changing the app requires a new signature and notarization for distribution.
+
+## Build on Windows x64
+
+Use Visual Studio 2022, CMake 3.26 or newer and the Windows DX11 versions of the three packages. See the [Windows build guide](specifications/WINDOWS.md) for SDK preparation, alternate paths and the native test checklist.
+
+```powershell
+cmake --workflow --preset windows-x64
+cmake --install build/windows-x64 --config Release --component viewer
+& ".\dist\windows-x64\harfang-splat-viewer.exe"
+```
+
 ## Check a build or open a file from the terminal
 
-`sdk_and_camera` runs without a window. The optional `forward_smoke` test opens a real window, submits the sample to the GPU, exercises the camera, resizes the window, switches to the point preview and back, and exits. Leave `VIEWER_GPU_TESTS` off on machines without a graphical session.
+`sdk_and_camera` and `navigation` run without a window. The latter checks the C++ camera against reference samples from the Saari Lua controllers. The optional `forward_smoke` test renders Houseplant, exercises the camera, resizes the window and switches to the point preview and back. The `installed_viewer` test checks a relocated install and runs it from a different directory. Set `VIEWER_GPU_TESTS=OFF` on machines without a graphical session.
 
 ```sh
-viewer="$PWD/dist/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
 "$viewer" --smoke --screenshot "$PWD/build/houseplant"
 "$viewer" "/path/to/capture.hgs"
 ```

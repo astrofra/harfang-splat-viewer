@@ -1,0 +1,2 @@
+// The GLFW Win32 backend looks up this group by name when it creates the window.
+GLFW_ICON ICON "harfang-splat-viewer.ico"

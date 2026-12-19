@@ -154,6 +154,7 @@ Action Interface::draw(Capture *capture, hg::SceneGaussianSplatRenderContext &co
         if (ImGui::BeginMenu("View")) {
             if (ImGui::MenuItem("Frame All", "F", false, capture != nullptr)) action = Action::frame;
             if (ImGui::MenuItem("Reset View", "R", false, capture != nullptr)) action = Action::reset;
+            ImGui::MenuItem("Inertia", "I", &inertia);
             ImGui::MenuItem("Inspector", nullptr, &inspector);
             ImGui::EndMenu();
         }
@@ -174,6 +175,12 @@ Action Interface::draw(Capture *capture, hg::SceneGaussianSplatRenderContext &co
         if (ImGui::Button("Frame All")) action = Action::frame;
         ImGui::SameLine();
         if (ImGui::Button("Reset View")) action = Action::reset;
+        if (size.x - side >= 365 * dpi) {
+            ImGui::SameLine();
+            ImGui::Checkbox("Inertia", &inertia);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Smooth orbit, pan and zoom. Press I to toggle.");
+        }
     }
     if (side > 0) {
         ImGui::SameLine(viewport.ex + style.WindowPadding.x);

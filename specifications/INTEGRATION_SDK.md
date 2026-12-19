@@ -2,7 +2,7 @@
 
 This guide covers milestones M0 and M1 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
 
-**C++14 compatibility was verified on macOS ARM64.** The [viewer](../README.md) builds against the installed HARFANG 3.4.0 SDK and renders HGS2 captures in a Metal window with the classic Forward pipeline and Dear ImGui. Windows builds and packaging still need validation.
+**C++14 compatibility was verified on macOS ARM64.** The [viewer](../README.md) builds against the installed HARFANG 3.4.0 SDK and renders HGS2 captures in a Metal window with the classic Forward pipeline and Dear ImGui. The [Windows x64 guide](WINDOWS.md) covers the equivalent SDK build, presets and remaining native tests.
 
 ## Boundary between the two projects
 
@@ -138,13 +138,13 @@ An equivalent test `.meta` file sets `profiles.default` to use `type = gaussian-
 
 ### Windows x64 installer
 
-For M6, add a Windows-only CMake target named `installer` to the viewer repository. The planned release command assumes a configured x64 build linked against the installed Windows SDK.
+For M6, add a Windows-only CMake target named `installer` to the viewer repository. The planned release command assumes the [Windows x64 preset](WINDOWS.md) has been configured against the installed SDK.
 
 ```powershell
-cmake --build build/viewer --config Release --target installer
+cmake --build build/windows-x64 --config Release --target installer
 ```
 
-1. **Stage the release.** Build the viewer and its Direct3D 11 assets. Run `cmake --install build/viewer --config Release --component viewer --prefix build/package/win64` into an empty staging directory. Keep packaging independent of HARFANG and Studio source trees.
+1. **Stage the release.** Build the viewer and its Direct3D 11 assets. Run `cmake --install build/windows-x64 --config Release --component viewer --prefix build/package/win64` into an empty staging directory. Keep packaging independent of HARFANG and Studio source trees.
 2. **Check the payload.** Include the viewer executable, compiled assets, `gsplatc.exe`, `gauss_simplify.exe`, required DLLs (including the MSVC and OpenMP runtimes where needed), the project license, and third-party notices. Check that each executable can resolve its dependencies offline. Exclude SDK headers, build tools such as `assetc` and `shaderc`, source assets, and temporary files.
 3. **Generate the script.** Use CMake’s `configure_file(... @ONLY)` to generate `install.iss` from a viewer-owned `packaging/windows/install.iss.in`. Set `AppVersion` from `PROJECT_VERSION`. Assign a unique [Inno Setup AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) to the viewer and keep it stable across upgrades. Set both `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` to `x64compatible`. Package only the verified staging directory.
 4. **Compile and verify.** Locate the [Inno Setup command-line compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm) (`ISCC.exe`) on the Windows packaging machine. Run it on the generated script and write `Harfang-Splat-Viewer-<version>-win64-Setup.exe` to `build/package/`. Fail the installer target if the compiler or a required file is missing, compilation fails, or no fresh installer appears. Ordinary viewer builds should work without Inno Setup.
@@ -160,6 +160,9 @@ The reference environment used HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABG
 | Independent SDK consumer | Compiled with `-std=c++14`. The compile and link commands contained no paths to the engine or Studio source trees. A separate test translation unit linked calls to the Forward overload that takes a Gaussian splat context. |
 | Isolated viewer build | Copied the viewer and the three published packages into a temporary directory. Configured, built, ran both CTest tests, and installed. After moving the SDK and viewer project away, the app opened an external HGS2 file with spaces, accents and an uppercase extension. |
 | Metal assets | `assetc` compiled the Gaussian splat shaders and both ImGui programs without errors. |
+| Navigation in 0.2.0 | Compared the C++ controller with the Saari Lua scripts running on HARFANG 3.4.0. The orbit, pan, coasting and wheel reversal samples agreed within 0.00002 per tested component. |
+| Install and relocation in 0.2.0 | The CTest suite passed with Ninja and Ninja Multi-Config on macOS. The installed app opened an external HGS2 file after relocation to a directory with spaces and accented characters. |
+| macOS arm64 release 0.2.0 | Signed both embedded libraries and the app with Developer ID, secure timestamps and Hardened Runtime. Apple accepted the submission with no issues. After stapling the ticket and creating the final ZIP, the extracted app passed signature verification, ticket validation, Gatekeeper, `syspolicy_check distribution` and the Forward smoke test. The 1024 px icon matched the approved V4 artwork pixel for pixel. |
 | Forward and HiDPI | Rendered Houseplant (113,648 splats, SH0) and a full Saari HGS2 conversion (1,307,339 splats, SH3). Verified the rendered frames, GPU submissions, orbit, zoom, reset and the point preview. Resizing the window to 900 × 600 logical units yielded a 1,800 × 1,200 framebuffer. |
 | Failure handling | The CPU test kept the previous document after a truncated HGS2, an unsupported extension, and a missing file. In a separate app copy, removing `project.sc` displayed a shader error with recovery instructions and failed the smoke test. |
 | Houseplant, SPLAT SH0 | 113,648 → 50,000 splats. In this run, `assetc` and a direct call to `gsplatc` produced byte-identical float32 HGS2 files. |

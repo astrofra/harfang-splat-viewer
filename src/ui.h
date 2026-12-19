@@ -15,6 +15,7 @@ struct Interface {
     float background = 0.13f;
     float dpi = 1.f;
     bool inspector = true;
+    bool inertia = true;
 };
 
 } // namespace viewer

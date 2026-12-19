@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(harfang_splat_viewer VERSION 0.1.0 LANGUAGES CXX)
+project(harfang_splat_viewer VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,9 +9,18 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(HG_DIST "${CMAKE_CURRENT_SOURCE_DIR}/../install" CACHE PATH "HARFANG distribution root")
-set(HG_CPPSDK_PATH "${HG_DIST}/cppsdk" CACHE PATH "Installed HARFANG C++ SDK")
-set(HG_CORE_PACKAGE_PATH "${HG_DIST}/core-package" CACHE PATH "Matching HARFANG core package")
-set(HG_ASSETC_PATH "${HG_DIST}/assetc/assetc${CMAKE_EXECUTABLE_SUFFIX}" CACHE FILEPATH "Installed assetc executable")
+set(HG_CPPSDK_PATH "" CACHE PATH "Override the installed HARFANG C++ SDK")
+set(HG_CORE_PACKAGE_PATH "" CACHE PATH "Override the matching HARFANG core package")
+set(HG_ASSETC_PATH "" CACHE FILEPATH "Override the installed assetc executable")
+if(NOT HG_CPPSDK_PATH)
+    set(HG_CPPSDK_PATH "${HG_DIST}/cppsdk")
+endif()
+if(NOT HG_CORE_PACKAGE_PATH)
+    set(HG_CORE_PACKAGE_PATH "${HG_DIST}/core-package")
+endif()
+if(NOT HG_ASSETC_PATH)
+    set(HG_ASSETC_PATH "${HG_DIST}/assetc/assetc${CMAKE_EXECUTABLE_SUFFIX}")
+endif()
 
 foreach(file cmake/harfangConfig.cmake cmake/cppsdkTargets.cmake
              include/engine/scene_gaussian_splat.h include/extern/imgui/imgui.h)
@@ -32,6 +41,13 @@ if(APPLE AND HG_GRAPHIC_API STREQUAL "MTL")
     set(asset_platform osx)
     set(asset_dir "${output_dir}/${app_name}.app/Contents/Resources/assets_compiled")
 elseif(WIN32 AND HG_GRAPHIC_API STREQUAL "DX11")
+    if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT HG_TARGET_PREFIX STREQUAL "windows-x64")
+        message(FATAL_ERROR "The Windows viewer needs a Windows x64 DX11 SDK and a 64-bit toolchain.")
+    endif()
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+    if(MSVC)
+        add_compile_options(/utf-8)
+    endif()
     set(asset_platform windows)
     set(asset_dir "${output_dir}/assets_compiled")
 else()
@@ -39,7 +55,7 @@ else()
 endif()
 
 include(cmake/Assets.cmake)
-add_library(viewer_core STATIC src/capture.cpp src/capture.h)
+add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp src/navigation.h)
 target_include_directories(viewer_core PUBLIC src)
 target_link_libraries(viewer_core PUBLIC hg::engine)
 add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h)
@@ -48,9 +64,19 @@ set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_di
 add_dependencies(${viewer} viewer_assets)
 
 if(APPLE)
+    set(icon "${CMAKE_CURRENT_BINARY_DIR}/harfang-splat-viewer.icns")
+    set(artwork "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/harfang-splat-viewer-v4-1024.png")
+    add_custom_command(OUTPUT "${icon}"
+        COMMAND "${CMAKE_COMMAND}" "-Dsource=${artwork}" "-Doutput=${icon}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeMacIcon.cmake"
+        DEPENDS "${artwork}" cmake/MakeMacIcon.cmake
+        COMMENT "Building the macOS app icon" VERBATIM)
+    set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(${viewer} PRIVATE "${icon}")
     set_target_properties(${viewer} PROPERTIES
         OUTPUT_NAME "${app_name}"
         MACOSX_BUNDLE_BUNDLE_NAME "${app_name}"
+        MACOSX_BUNDLE_ICON_FILE "harfang-splat-viewer.icns"
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.astrofra.harfang-splat-viewer"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
@@ -59,8 +85,17 @@ if(APPLE)
     install(TARGETS ${viewer} BUNDLE DESTINATION . COMPONENT viewer)
     install_cppsdk_dependencies("${app_name}.app/Contents/Frameworks" viewer)
 else()
+    enable_language(RC)
+    target_sources(${viewer} PRIVATE packaging/windows/viewer.rc)
+    target_include_directories(${viewer} PRIVATE packaging/icon)
+    set_property(SOURCE packaging/windows/viewer.rc PROPERTY OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/harfang-splat-viewer.ico")
+    set_target_properties(${viewer} PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_libraries(${viewer} PRIVATE shell32 user32)
     if(MSVC)
-        target_compile_options(${viewer} PRIVATE /utf-8)
+        target_sources(${viewer} PRIVATE packaging/windows/viewer.manifest)
+    elseif(MINGW)
+        target_link_options(${viewer} PRIVATE -municode)
     endif()
     set(license_dir ".")
     install(TARGETS ${viewer} RUNTIME DESTINATION . COMPONENT viewer)
@@ -71,35 +106,46 @@ install(FILES LICENSE DESTINATION "${license_dir}" COMPONENT viewer)
 install(FILES "${HG_CORE_PACKAGE_PATH}/LICENSE" DESTINATION "${license_dir}"
         RENAME HARFANG-LICENSE.txt COMPONENT viewer OPTIONAL)
 
-# Make the SDK's shared libraries available to build-tree executables on Windows.
-function(stage_runtime target)
-    if(WIN32)
-        foreach(dependency hg::glfw hg::libluadll)
-            if(TARGET ${dependency})
-                get_target_property(kind ${dependency} TYPE)
-                if(kind STREQUAL "SHARED_LIBRARY")
-                    add_custom_command(TARGET ${target} POST_BUILD
-                        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                            "$<TARGET_FILE:${dependency}>" "$<TARGET_FILE_DIR:${target}>" VERBATIM)
-                endif()
+# Stage each SDK DLL once, including when tests and the viewer build in parallel.
+set(runtime_files)
+if(WIN32)
+    set(runtime_commands)
+    foreach(dependency hg::glfw hg::libluadll)
+        if(TARGET ${dependency})
+            get_target_property(kind ${dependency} TYPE)
+            if(kind STREQUAL "SHARED_LIBRARY")
+                list(APPEND runtime_files "$<TARGET_FILE_NAME:${dependency}>")
+                list(APPEND runtime_commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "$<TARGET_FILE:${dependency}>" "${output_dir}")
             endif()
-        endforeach()
-    endif()
-endfunction()
-stage_runtime(${viewer})
+        endif()
+    endforeach()
+    add_custom_target(viewer_runtime
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}" ${runtime_commands} VERBATIM)
+    add_dependencies(viewer_core viewer_runtime)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(viewer_tests tests/viewer_tests.cpp)
     target_link_libraries(viewer_tests PRIVATE viewer_core)
-    stage_runtime(viewer_tests)
     add_dependencies(viewer_tests viewer_assets)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/truncated.hgs" "HGS2")
     add_test(NAME sdk_and_camera COMMAND viewer_tests "${asset_dir}/samples/plant.hgs"
         "${CMAKE_CURRENT_BINARY_DIR}/truncated.hgs")
+    add_executable(navigation_tests tests/navigation_tests.cpp)
+    target_link_libraries(navigation_tests PRIVATE viewer_core)
+    set_target_properties(viewer_tests navigation_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
+    add_test(NAME navigation COMMAND navigation_tests)
     option(VIEWER_GPU_TESTS "Run the windowed Forward smoke test" OFF)
     if(VIEWER_GPU_TESTS)
         add_test(NAME forward_smoke COMMAND ${viewer} --smoke)
         set_tests_properties(forward_smoke PROPERTIES TIMEOUT 45)
     endif()
+    add_test(NAME installed_viewer COMMAND "${CMAKE_COMMAND}"
+        "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"
+        "-Dname=$<TARGET_FILE_NAME:${viewer}>" "-Dgpu=${VIEWER_GPU_TESTS}"
+        "-Ddlls=${runtime_files}" "-Dproducts=${products}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstalled.cmake")
+    set_tests_properties(installed_viewer PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
 endif()

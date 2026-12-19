@@ -6,6 +6,8 @@
 
 **Implemented through M1 on macOS ARM64.** The [build and usage guide](../README.md) covers the standalone C++14 viewer, the Houseplant sample, and HGS2 navigation. The [SDK integration guide](INTEGRATION_SDK.md) records the package boundary and verification results. M2 will add asynchronous source import to the existing file picker and drop target.
 
+**Version 0.2.0** adds switchable camera inertia and a [Windows x64 build and validation workflow](WINDOWS.md). The macOS arm64 release with the [blue owl eye icon](ICON.md) passed Apple notarization and Gatekeeper checks. The [live H.264 specification](LIVE_RECORDING.md) defines a separate video feature for recording a real-time walkthrough to an MP4 file with FFmpeg. Its implementation can start from the current Forward viewport.
+
 ## User workflow
 
 1. **Open…** selects a local file. The viewer frames the capture and displays its format, splat count, and spherical harmonics (SH) degree.
@@ -67,7 +69,7 @@ Keep all project documentation in English. Use English for application labels, t
 ```
 
 - **Studio styling** — Use a graphite background (`#1D2024`), dark fields (`#2B2F35`), light text (`#E8EBEF`), blue accents (`#19A3F4`), nearly square corners, and thin dividers. Recalculate sizes from logical dimensions when display density changes. Use the Dear ImGui version bundled with the SDK.
-- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
+- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `I` to toggle inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
 - **Application states** — Show **Open Gaussian Splat…** when no file is open. During processing, display the current step, elapsed time, and **Cancel**. If the user changes settings, keep the values that produced the last result visible. Label any point-cloud preview **Points (debug)**.
 - **Comparison** — Keep framing, field of view, background, orientation, and render settings identical. Display one version at a time. Report source file size, actual export size, and estimated GPU memory separately. A smaller file does not guarantee a higher frame rate.
 
@@ -79,6 +81,12 @@ Keep all project documentation in English. Use English for application labels, t
 - Create a minimal scene with a perspective camera driven by `hg::TrackballController`, one `GaussianSplat` node, and a persistent `hg::SceneGaussianSplatRenderContext`. Use `hg::CreateForwardPipeline()` and the `hg::SubmitSceneToPipeline` overload that accepts this context.
 - Load HGS2 with `hg::LoadGaussianSplatAssetFromFile`. Keep the file available for as long as the resource may need to read it again. Frame the capture using its bounds without changing exported coordinates. Surface rendering diagnostics, including missing GPU compute shader support.
 - After the Forward pass, submit ImGui using the next free view ID and call `bgfx::frame()` once. Release the context, resources, pipeline, and ImGui before shutting down the renderer.
+
+### Camera inertia
+
+The [C++ navigation controller](../src/navigation.cpp) follows the three Lua controllers in `interactive-book/app/projects/saari`. HARFANG's trackball supplies the raw movement. Filter angular velocity in camera space and pan velocity in world space with a 60 ms response and exponential damping of 5 per second. Cap speeds at 3 radians per second for rotation and three camera distances per second for translation. Apply a critically damped spring with angular frequency 20 per second to log distance for proportional zoom.
+
+The toolbar and **View → Inertia** share one session setting, enabled at launch. Clear momentum on a new gesture, focus loss, UI capture, framing, reset, capture replacement, disabling inertia and stalls longer than 100 ms. Keep direct input available on slow frames. The [reference test](../tests/navigation_tests.cpp) checks a 60 Hz Saari trajectory and compares coasting at 30 and 120 Hz without requiring the Lua runtime.
 
 ### M2–M3 · Preserve the original and generate an optimized version
 

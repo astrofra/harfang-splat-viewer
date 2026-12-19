@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.26)
+
+set(iconset "${output}.iconset")
+file(MAKE_DIRECTORY "${iconset}")
+foreach(size 16 32 128 256 512)
+    foreach(scale 1 2)
+        math(EXPR pixels "${size} * ${scale}")
+        set(suffix "")
+        if(scale EQUAL 2)
+            set(suffix "@2x")
+        endif()
+        set(png "${iconset}/icon_${size}x${size}${suffix}.png")
+        if(pixels EQUAL 1024)
+            file(COPY_FILE "${source}" "${png}")
+        else()
+            execute_process(COMMAND /usr/bin/sips --resampleHeightWidth "${pixels}" "${pixels}"
+                "${source}" --out "${png}" OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+        endif()
+    endforeach()
+endforeach()
+execute_process(COMMAND /usr/bin/iconutil --convert icns --output "${output}" "${iconset}"
+    COMMAND_ERROR_IS_FATAL ANY)

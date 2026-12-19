@@ -1,7 +1,7 @@
 #pragma once
 
+#include "navigation.h"
 #include <engine/scene_gaussian_splat.h>
-#include <engine/trackball_controller.h>
 #include <memory>
 #include <string>
 
@@ -11,6 +11,7 @@ const float vertical_fov = hg::Pi / 3.f;
 
 struct Camera {
     hg::TrackballController orbit;
+    Navigation motion;
     hg::Vec3 center = hg::Vec3::Zero;
     float radius = 1.f;
 

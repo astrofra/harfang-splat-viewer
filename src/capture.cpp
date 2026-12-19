@@ -10,6 +10,7 @@
 namespace viewer {
 
 void Camera::frame(float aspect, bool reset_orientation) {
+    motion.reset();
     // Fit the bounding sphere against the smaller of the horizontal and vertical FOVs.
     const float half_angle = std::atan(std::tan(vertical_fov * 0.5f) * std::min(aspect, 1.f));
     orbit.target = center;
