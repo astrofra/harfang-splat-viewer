@@ -120,7 +120,7 @@ To publish the full matching core package from the workspace root, run the follo
 cmake -E copy_directory harfang3d/core-package install/core-package
 ```
 
-Once all three packages are available, follow the [viewer build instructions](../README.md#build-on-macos). The [asset build](../cmake/Assets.cmake) selects the required shaders and compiles the bundled Houseplant source. Its `.meta` settings apply a 180° X rotation and preserve all 113,648 splats.
+Once all three packages are available, follow the [viewer build instructions](GUIDE.md#build-on-macos). The [asset build](../cmake/Assets.cmake) selects the required shaders and compiles the bundled Houseplant source. Its `.meta` settings apply a 180° X rotation and preserve all 113,648 splats.
 
 To reproduce the reference reduction on the development machine, run the following commands from the workspace root.
 
