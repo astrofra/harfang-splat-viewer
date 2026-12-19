@@ -2,5 +2,7 @@
 /build-*/
 /out/
 /dist/
+/examples/inspection/
+/examples/motion/
 /CMakeUserPresets.json
 .DS_Store

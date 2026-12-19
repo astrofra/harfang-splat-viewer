@@ -2,9 +2,48 @@
 
 Open, inspect and reduce Gaussian splats in a single window. Compare two versions from the same camera and export the selected one. The viewer uses C++14, the installed HARFANG SDK, the classic Forward pipeline and Dear ImGui.
 
-**Development version 0.3.0** · Tested on Apple Silicon with Metal. The [optimization specification](specifications/OPTIMIZATION.md) covers the new inspector and the HARFANG fork of GaussSimplify. The [Windows x64 port](specifications/WINDOWS.md) still needs native Direct3D 11 testing. The [development roadmap](specifications/ROADMAP.md) covers SPZ and SPLAT export, the Inno Setup installer and [live H.264 recording](specifications/LIVE_RECORDING.md).
+**Development version 0.4.0** · Tested on Apple Silicon with Metal. [JSON render jobs](specifications/RENDER_JOBS.md) create clean PNG snapshots, image sequences and H.264 videos. The [optimization inspector](specifications/OPTIMIZATION.md) uses the HARFANG fork of GaussSimplify. The [Windows x64 port](specifications/WINDOWS.md) still needs native Direct3D 11 testing. The [development roadmap](specifications/ROADMAP.md) covers SPZ and SPLAT export, the Inno Setup installer and [live H.264 recording](specifications/LIVE_RECORDING.md).
 
 ![Houseplant reduced from 113,648 to 50,000 splats in the Metal viewport](specifications/screenshots/houseplant-reduced.png)
+
+## Render from the command line
+
+After a [macOS build](#build-on-macos), run the executable inside the app bundle. These commands create two new output directories beside the example files.
+
+```sh
+viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+"$viewer" --render examples/inspect.json
+"$viewer" --render examples/motion.json
+```
+
+The [inspection example](examples/inspect.json) saves five PNGs of Houseplant in `examples/inspection/`. The [motion example](examples/motion.json) creates a four-second MP4 and a three-frame depth sequence in `examples/motion/`. **Only video needs FFmpeg** with libx264 on `PATH` or an absolute executable path in `VIEWER_FFMPEG`. A hidden GPU window requires a working graphics session. The renderer excludes all UI and uses the exact requested pixel dimensions.
+
+To inspect your own file, edit `input` and use a fresh `output_dir` under an existing parent. Paths in a job file resolve relative to that file. For a terminal or a [Codex session](specifications/CODEX_SNAPSHOTS.md), pass JSON on standard input and use paths relative to the working directory.
+
+```sh
+mkdir -p out
+"$viewer" --render - <<'JSON'
+{
+  "input": "@houseplant",
+  "output_dir": "out/inspection-01",
+  "width": 960, "height": 720,
+  "camera": {"yaw": 25, "pitch": 10},
+  "shots": [
+    {"name": "color"},
+    {"name": "depth", "mode": "depth"},
+    {"name": "energy", "mode": "sh"}
+  ]
+}
+JSON
+```
+
+The command returns a JSON result with absolute file paths. Open `manifest.json` for each frame's camera, visible bounds, time and foreground count. Null bounds flag a potentially blank view. Reuse the eye, target, FOV and clip range to reproduce a snapshot. See the [render job specification](specifications/RENDER_JOBS.md) for all modes, camera paths and error handling.
+
+**Diagnostics** are also available under **Inspector → Display**. Depth runs from yellow (near) to violet (far). SH energy highlights strong directional color coefficients. Projected size highlights large screen footprints. Compare **Base color (SH0)** with full color to see the contribution of the higher bands at the current angle.
+
+| Full color | Center depth | Projected size |
+| --- | --- | --- |
+| ![Houseplant in color](specifications/screenshots/plant-color.png) | ![Depth of the same view](specifications/screenshots/plant-depth.png) | ![Projected Gaussian size in the same view](specifications/screenshots/plant-size.png) |
 
 ## Reduce your first capture
 
@@ -99,7 +138,7 @@ cmake --install build/windows-x64 --config Release --component viewer
 
 ## Check a build or open a file from the terminal
 
-`sdk_and_camera`, `navigation` and `optimization` run without a window. The optimization test launches the packaged reducer and checks cancellation, repeated runs, SH bands, source preservation and verified exports. The optional `forward_smoke` test exercises rendering, camera movement, resizing and the point preview. With GPU tests enabled, `installed_viewer` also runs a reduction from a relocated installation. Use `VIEWER_GPU_TESTS=OFF` on machines without a graphical session.
+`sdk_and_camera`, `navigation` and `optimization` run without a window. The optimization test launches the packaged reducer and checks cancellation, repeated runs, SH bands, source preservation and verified exports. The optional `forward_smoke` test exercises rendering, camera movement, resizing and the point preview. With GPU tests enabled, `installed_viewer` also runs a reduction from a relocated installation. With Python 3 installed, `render_jobs` also checks JSON validation. GPU-enabled tests check snapshot replay, diagnostic views, image sequences and encoder failures. If FFmpeg with libx264 and ffprobe are on `PATH`, they verify and decode an MP4. Use `VIEWER_GPU_TESTS=OFF` on machines without a graphical session.
 
 ```sh
 viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
@@ -107,6 +146,6 @@ viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat View
 "$viewer" "/path/to/capture.spz"
 ```
 
-On Metal, the smoke command writes `build/houseplant-reduced.tga` after reducing the sample to 50,000 splats. Use `--smoke` for the unmodified capture.
+On Metal, the smoke command captures the complete UI in `build/houseplant-reduced.tga` after reducing the sample to 50,000 splats. Use `--smoke` for the unmodified capture.
 
 See the [project license](LICENSE) and [Houseplant and Roboto credits](assets/NOTICE.txt). The bundled sample is rotated 180° around X and encoded as quantized HGS2 at build time. Direct imports preserve the source axes. The packaged `licenses` folder includes the GaussSimplify and dependency notices.

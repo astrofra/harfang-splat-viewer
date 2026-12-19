@@ -127,7 +127,7 @@ void optimization(Document &doc, float dpi, Action &action) {
 }
 
 void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &background, float dpi,
-        Action &action, bool &export_requested) {
+        Action &action, bool &export_requested, Display &display) {
     auto &capture = *doc.original;
     const auto format = hg::toupper(hg::GetFileExtension(doc.path));
     ImGui::TextColored(accent, "%s", format == "HGS" ? "HGS2" : format.c_str());
@@ -146,11 +146,30 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     ImGui::Spacing();
     if (!ImGui::CollapsingHeader("Display", ImGuiTreeNodeFlags_DefaultOpen)) return;
     char value[64];
-    int mode = ctx.mode == hg::GSDM_Native ? 0 : 1;
+    int mode = int(display);
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::Combo("##Display", &mode, "Gaussian splats\0Points (debug)\0"))
-        ctx.mode = mode ? hg::GSDM_Points : hg::GSDM_Native;
-    if (mode == 0) {
+    const char *labels[] = {"Gaussian splats", "Base color (SH0)", "Depth", "SH energy", "Projected size", "Points (debug)"};
+    if (ImGui::Combo("##Display", &mode, labels, 6)) {
+        display = Display(mode);
+        set_display(ctx, display);
+    }
+    const bool points = display == Display::points;
+    if (display == Display::depth || display == Display::sh || display == Display::size) {
+        const auto start = ImGui::GetCursorScreenPos();
+        const float width = ImGui::GetContentRegionAvail().x, height = 6 * dpi;
+        const ImU32 colors[] = {IM_COL32(64, 15, 122, 255), IM_COL32(5, 173, 161, 255), IM_COL32(255, 230, 46, 255)};
+        for (int i = 0; i < 2; ++i)
+            ImGui::GetWindowDrawList()->AddRectFilledMultiColor({start.x + i * width / 2, start.y},
+                {start.x + (i + 1) * width / 2, start.y + height}, colors[i], colors[i+1], colors[i+1], colors[i]);
+        ImGui::Dummy({width, height});
+        if (display == Display::depth) field("Far", "Near");
+        if (display == Display::size) field("Small   /   4 px midpoint", "Large");
+        if (display == Display::sh) {
+            field("No directional color", "High SH energy");
+            if (doc.selected()->degree == 0) ImGui::TextDisabled("SH0 has no directional coefficients.");
+        }
+    }
+    if (!points) {
         float opacity = capture.splat.GetOpacity();
         ImGui::SetNextItemWidth(-1);
         if (ImGui::SliderFloat("##Opacity", &opacity, 0.f, 1.f, "Opacity   %.2f"))
@@ -179,8 +198,8 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
         ImGui::PopID();
     }
     section("Rendering");
-    field(mode ? "Preview points" : "Submitted splats", format_count(ctx.result.count));
-    if (!mode) {
+    field(points ? "Preview points" : "Submitted splats", format_count(ctx.result.count));
+    if (!points) {
         std::snprintf(value, sizeof(value), "%.1f MiB", ctx.result.gpu_bytes / 1048576.);
         field("GPU buffers", value);
     }
@@ -303,7 +322,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
 
     if (side > 0) {
         panel("##Inspector", float(viewport.ex), float(viewport.sy), side, float(hg::GetHeight(viewport)), true);
-        inspect(doc, context, background, dpi, action, export_requested);
+        inspect(doc, context, background, dpi, action, export_requested, display);
         ImGui::End();
     }
     if (!capture && !doc.busy()) {

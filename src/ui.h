@@ -1,6 +1,7 @@
 #pragma once
 
 #include "document.h"
+#include "display.h"
 
 namespace viewer {
 
@@ -11,6 +12,7 @@ struct Interface {
     Action draw(Document &doc, hg::SceneGaussianSplatRenderContext &context);
 
     hg::iRect viewport;
+    Display display = Display::color;
     float background = 0.13f;
     float dpi = 1.f;
     bool inspector = true;

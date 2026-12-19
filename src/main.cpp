@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "render_job.h"
 
 #include <engine/assets.h>
 #include <engine/compute.h>
@@ -23,6 +24,8 @@
 #else
 #include <windows.h>
 #include <shellapi.h>
+#include <cstdio>
+#include <io.h>
 #endif
 
 namespace {
@@ -312,6 +315,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
 }
 
 int launch(const std::vector<std::string> &args) {
+    if (!args.empty() && args[0].find("--render") == 0)
+        return render_cli(args, asset_directory());
     Options options;
     for (size_t i = 0; i < args.size(); ++i) {
         const auto &arg = args[i];
@@ -320,7 +325,8 @@ int launch(const std::vector<std::string> &args) {
         else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
-            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--smoke|--smoke-reduce] [--screenshot output-stem]\n";
+            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
+                         "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n";
             return arg == "--help" ? 0 : 2;
         }
     }
@@ -362,6 +368,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::vector<std::string> args;
     for (int i = 1; i < count; ++i) args.push_back(hg::wchar_to_utf8(wide[i]));
     LocalFree(wide);
+    // Keep pipes supplied by a caller such as Codex. GUI executables may lack a console.
+    if (!args.empty() && (args[0].find("--render") == 0 || args[0] == "--help") && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        if (_fileno(stdin) < 0) std::freopen("CONIN$", "r", stdin);
+        if (_fileno(stdout) < 0) std::freopen("CONOUT$", "w", stdout);
+        if (_fileno(stderr) < 0) std::freopen("CONOUT$", "w", stderr);
+    }
     return launch(args);
 }
 #else

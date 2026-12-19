@@ -57,4 +57,18 @@ else()
 endif()
 execute_process(COMMAND "${exe}" ${arguments} WORKING_DIRECTORY "${scratch}"
     TIMEOUT 45 COMMAND_ERROR_IS_FATAL ANY)
+if(gpu)
+    file(WRITE "${scratch}/snapshot.json" [=[
+        {"input":"Plante en été.HGS","output_dir":"Rendu installé","width":320,"height":240,
+         "shots":[{"name":"range","mode":"depth"}]}
+    ]=])
+    execute_process(COMMAND "${exe}" --render "${scratch}/snapshot.json" WORKING_DIRECTORY "${package}"
+        OUTPUT_VARIABLE report TIMEOUT 45 COMMAND_ERROR_IS_FATAL ANY)
+    string(JSON manifest GET "${report}" manifest)
+    file(READ "${manifest}" details)
+    string(JSON visible GET "${details}" frames range 0 foreground_pixels)
+    if(visible LESS 100 OR NOT EXISTS "${scratch}/Rendu installé/range.png")
+        message(FATAL_ERROR "Installed viewer did not render the depth pass.")
+    endif()
+endif()
 file(REMOVE_RECURSE "${scratch}")

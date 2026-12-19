@@ -36,6 +36,7 @@ set(products samples/plant.hgs fonts/Roboto-Regular.ttf fonts/Roboto-LICENSE.txt
 foreach(name clear project radix_histogram radix_prefix radix_scatter sort_local gather)
     list(APPEND products "core/gaussian_splatting/${name}.sc")
 endforeach()
+include("${CMAKE_CURRENT_LIST_DIR}/DiagnosticShaders.cmake")
 list(TRANSFORM products PREPEND "${asset_dir}/" OUTPUT_VARIABLE outputs)
 set(stage_script "${CMAKE_CURRENT_LIST_DIR}/StageAssets.cmake")
 add_custom_command(OUTPUT ${outputs}

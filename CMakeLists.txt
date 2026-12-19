@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(harfang_splat_viewer VERSION 0.3.0 LANGUAGES CXX)
+project(harfang_splat_viewer VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ if(NOT HG_ASSETC_PATH)
 endif()
 
 foreach(file cmake/harfangConfig.cmake cmake/cppsdkTargets.cmake
-             include/engine/scene_gaussian_splat.h include/extern/imgui/imgui.h)
+             include/engine/scene_gaussian_splat.h include/extern/imgui/imgui.h include/extern/json/json.hpp)
     if(NOT EXISTS "${HG_CPPSDK_PATH}/${file}")
         message(FATAL_ERROR "Missing ${file} in ${HG_CPPSDK_PATH}. Set HG_CPPSDK_PATH to a complete installed SDK.")
     endif()
@@ -57,10 +57,12 @@ endif()
 include(cmake/Assets.cmake)
 include(cmake/Reducer.cmake)
 add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp src/navigation.h
-    src/document.cpp src/document.h src/reducer.cpp src/reducer.h src/splat_io.cpp src/splat_io.h)
+    src/document.cpp src/document.h src/reducer.cpp src/reducer.h src/splat_io.cpp src/splat_io.h
+    src/work_directory.cpp src/work_directory.h src/display.cpp src/display.h
+    src/render_job.cpp src/render_job.h)
 target_include_directories(viewer_core PUBLIC src)
 target_link_libraries(viewer_core PUBLIC hg::engine Threads::Threads)
-add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h)
+add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h)
 target_link_libraries(${viewer} PRIVATE viewer_core)
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
 add_dependencies(${viewer} viewer_assets viewer_reducer)
@@ -150,6 +152,12 @@ if(BUILD_TESTING)
     if(VIEWER_GPU_TESTS)
         add_test(NAME forward_smoke COMMAND ${viewer} --smoke)
         set_tests_properties(forward_smoke PROPERTIES TIMEOUT 45)
+    endif()
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME render_jobs COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_jobs.py"
+            "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
+        set_tests_properties(render_jobs PROPERTIES TIMEOUT 150 RUN_SERIAL TRUE)
     endif()
     add_test(NAME installed_viewer COMMAND "${CMAKE_COMMAND}"
         "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"

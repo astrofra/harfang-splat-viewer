@@ -1,0 +1,13 @@
+{
+  "input": "@houseplant",
+  "output_dir": "motion",
+  "width": 1280,
+  "height": 720,
+  "fps": 24,
+  "shots": [
+    {"name": "orbit", "type": "video", "frames": 96,
+     "camera": [{"frame": 0, "yaw": 0}, {"frame": 95, "yaw": 360}]},
+    {"name": "layers", "type": "sequence", "mode": "depth", "frames": 3,
+     "camera": [{"frame": 0, "yaw": -30}, {"frame": 2, "yaw": 30}]}
+  ]
+}

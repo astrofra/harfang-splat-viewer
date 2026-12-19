@@ -1,6 +1,6 @@
 # Live H.264 recording with FFmpeg
 
-**Status** · Proposed feature. The FFmpeg pipe has been tested with synthetic frames. The viewer does not yet record video.
+**Status** · Proposed interactive feature. Version 0.4.0 can render [offline video from a JSON camera path](RENDER_JOBS.md). The batch encoder uses blocking writes to preserve every frame. Live recording still needs real-time scheduling, a bounded queue and interactive controls.
 
 The user presses **Record**, navigates through a Gaussian splat in real time, then presses **Stop** to save an MP4. The video follows the actual camera, including Saari-style inertia, gentle stops and the time spent looking at a detail. The first release writes a local, silent H.264 video. Audio, network broadcasting and offline camera paths are out of scope.
 

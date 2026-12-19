@@ -1,0 +1,13 @@
+{
+  "input": "@houseplant",
+  "output_dir": "inspection",
+  "width": 960,
+  "height": 720,
+  "shots": [
+    {"name": "front"},
+    {"name": "side", "camera": {"yaw": 80, "pitch": 12}},
+    {"name": "depth", "mode": "depth"},
+    {"name": "sh", "mode": "sh"},
+    {"name": "footprint", "mode": "size"}
+  ]
+}

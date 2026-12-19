@@ -4,7 +4,9 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
-**Development version 0.3.0 on macOS ARM64.** The [build and usage guide](../README.md) and [optimization specification](OPTIMIZATION.md) cover the M0–M4 workflow. Direct import, cancellable reduction, comparison and verified HGS2 and PLY export are implemented. The [SDK integration guide](INTEGRATION_SDK.md) records package boundaries and verification results. Explicit overwrite confirmation and automatic reopening remain future refinements.
+**Development version 0.4.0 on macOS ARM64.** [JSON render jobs](RENDER_JOBS.md) automate stills, numbered PNG sequences and offline H.264 video. Camera and coverage metadata enable repeatable comparisons. The desktop inspector and command line share depth, SH energy, base color and projected size views.
+
+**Version 0.3.0.** The [build and usage guide](../README.md) and [optimization specification](OPTIMIZATION.md) cover the M0–M4 workflow. Direct import, cancellable reduction, comparison and verified HGS2 and PLY export are implemented. The [SDK integration guide](INTEGRATION_SDK.md) records package boundaries and verification results. Explicit overwrite confirmation and automatic reopening remain future refinements.
 
 **Version 0.2.0** adds switchable camera inertia and a [Windows x64 build and validation workflow](WINDOWS.md). The macOS arm64 release with the [blue owl eye icon](ICON.md) passed Apple notarization and Gatekeeper checks. The [live H.264 specification](LIVE_RECORDING.md) defines a separate video feature for recording a real-time walkthrough to an MP4 file with FFmpeg. Its implementation can start from the current Forward viewport.
 
