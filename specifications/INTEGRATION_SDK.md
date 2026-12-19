@@ -1,24 +1,24 @@
-# Intégration du SDK C++ HARFANG
+# HARFANG C++ SDK integration
 
-Retour à la [feuille de route](ROADMAP.md). Cette note documente le jalon M0 et les vérifications effectuées le 19 décembre 2026.
+This guide covers milestone M0 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
 
-**Résultat** — Sur macOS ARM64, un projet CMake indépendant a compilé et lié en C++14 les appels Forward, Gaussian Splat et Dear ImGui contre HARFANG 3.4.0 installé. Son exécutable a relu des HGS2 issus de vraies réductions. Le test exécute la lecture CPU. Le rendu dans une fenêtre et la distribution Windows restent à valider.
+**C++14 compatibility was verified on macOS ARM64.** An independent CMake project compiled and linked calls to the Forward pipeline, Gaussian splat rendering, and Dear ImGui against the installed HARFANG 3.4.0 SDK. The executable read HGS2 files produced by actual reduction runs. Runtime testing covered CPU-side loading. Rendering in a window and packaging for Windows still need validation.
 
-## Frontière entre les deux projets
+## Boundary between the two projects
 
-| Produit livré par la construction HARFANG | Utilisation par le viewer |
+| HARFANG build output | How the viewer uses it |
 | --- | --- |
-| `cppsdk/` | Paquet CMake, en-têtes publics, bibliothèques et dépendances dynamiques. C’est la seule interface de liaison avec HARFANG. |
-| `assetc/` | Outils exécutables de la même révision. `assetc` et `shaderc` préparent les ressources. `gsplatc` et `gauss_simplify` traitent les documents. |
-| Lot de shaders `core/` | Sous-ensemble versionné du paquet de ressources HARFANG, livré séparément du SDK. Le producteur le prépare une fois. Le viewer peut ensuite le compiler sans dépôt moteur. |
+| `cppsdk/` | CMake package, public headers, libraries, and shared dependencies. The viewer links to HARFANG exclusively through this package. |
+| `assetc/` | Executable tools built from the same revision. `assetc` and `shaderc` prepare application assets. `gsplatc` and `gauss_simplify` process user files. |
+| `core/` shader bundle | A versioned subset of the HARFANG asset package, distributed separately from the SDK. Prepare it once when packaging HARFANG so the viewer can compile it without an engine checkout. |
 
-Le CMake du viewer ne doit jamais appeler `add_subdirectory` sur HARFANG, télécharger ses sources, inclure ses répertoires privés ou chercher des bibliothèques dans un ancien `build/`. Un SDK incomplet doit provoquer une erreur de configuration explicite. Le test d’indépendance consiste à reconstruire le viewer en ne lui fournissant que ces trois produits et son propre dépôt.
+The viewer’s CMake project must never call `add_subdirectory` on HARFANG, download its sources, include private directories, or search for libraries in a previous `build/` directory. Configuration should fail with a clear error if the SDK is incomplete. To verify independence, rebuild the viewer using only its own repository and the three packages above.
 
-Dans la révision examinée, `harfang3d-studio/CMakeLists.txt` utilise `add_subdirectory("${HG_SRC_DIR}" harfang)`. Retenir de Studio le comportement de l’inspecteur et les proportions de `studio/core/ui_theme.cpp`. Son mécanisme de construction introduirait ici une dépendance aux sources du moteur.
+In the revision reviewed, `harfang3d-studio/CMakeLists.txt` calls `add_subdirectory("${HG_SRC_DIR}" harfang)`. Use Studio’s inspector behavior and the dimensions in `studio/core/ui_theme.cpp` as design references. Adopting Studio’s build process would make the viewer depend on the engine source tree.
 
-## 1. Produire le SDK avant de configurer le viewer
+## 1. Build and install the SDK before configuring the viewer
 
-Exemple pour macOS Apple Silicon avec Ninja, depuis le répertoire contenant `harfang3d/`, `FABGen/` et `harfang-splat-viewer/`. Les sous-modules du moteur et un environnement Python fonctionnel pour FABGen sont nécessaires à cette étape. Les dossiers de compilation peuvent être recréés à vide.
+This example uses Ninja on macOS with Apple Silicon. Run it from the directory containing `harfang3d/`, `FABGen/`, and `harfang-splat-viewer/`. This step requires the engine submodules and a working Python environment for FABGen. It can start from an empty build directory.
 
 ```sh
 cmake -S harfang3d -B build/hg-sdk -G Ninja \
@@ -34,13 +34,19 @@ cmake --build build/hg-sdk --config Release --target engine --parallel 6
 cmake --install build/hg-sdk --config Release
 ```
 
-**Point vérifié sur cette révision** — `HG_BUILD_CPP_SDK=ON` active la production du SDK. Avec Ninja, `engine` est la cible qui construit le moteur et ses dépendances. `cppsdk` est un composant d’installation. L’option `--component cppsdk` seule a laissé de côté `harfangConfig.cmake`, `harfangConfigVersion.cmake` et les en-têtes ImGui. L’installation complète de cette configuration dédiée les fournit.
+**Installation detail for this revision** — `HG_BUILD_CPP_SDK=ON` enables SDK generation. With Ninja, the `engine` target builds the engine and its dependencies. The name `cppsdk` refers to an installation component. Installing only `--component cppsdk` omitted `harfangConfig.cmake`, `harfangConfigVersion.cmake`, and the ImGui headers. A full install of the dedicated SDK configuration above includes all three.
 
-Contrôler la présence de `install/cppsdk/cmake/harfangConfig.cmake`, des fichiers `cppsdkTargets*.cmake`, de `include/engine/scene_gaussian_splat.h`, de `include/extern/imgui/imgui.h` et des bibliothèques de la configuration demandée sous `lib/` et `bin/` du SDK. Conserver la révision du moteur, l’architecture, l’API graphique et la configuration avec chaque paquet.
+Check that `install/cppsdk/` contains the following files and directories.
 
-## 2. Consommer le paquet installé
+- `cmake/harfangConfig.cmake` and `cmake/cppsdkTargets*.cmake`
+- `include/engine/scene_gaussian_splat.h` and `include/extern/imgui/imgui.h`
+- Libraries for the requested build configuration under `lib/` and `bin/`
 
-Exemple minimal réutilisable dans un répertoire de test indépendant. Le premier fichier est son `CMakeLists.txt`. Dans le futur viewer, remplacer la cible de test par celle de l’application.
+Record the engine revision, architecture, graphics API, and build configuration with each package.
+
+## 2. Link against the installed package
+
+Create a separate directory for this minimal test project. Save the following file as `CMakeLists.txt`. When integrating the viewer, replace the test target with the application target.
 
 ```cmake
 cmake_minimum_required(VERSION 3.26)
@@ -61,9 +67,9 @@ install(TARGETS sdk_probe RUNTIME DESTINATION bin COMPONENT viewer)
 install_cppsdk_dependencies(bin viewer)
 ```
 
-La cible importée `hg::engine` transmet déjà les dépendances `hg::platform`, `hg::foundation`, `hg::imgui`, bgfx et Lua. La liaison avec cette seule cible a été vérifiée. Sur macOS, `hg::foundation` référence `Threads::Threads`. L’appel préalable à `find_package(Threads REQUIRED)` résout cette dépendance. Utiliser une configuration neuve lors d’un changement de SDK et vérifier que `harfang_DIR` désigne bien le paquet demandé.
+The imported `hg::engine` target already brings in `hg::platform`, `hg::foundation`, `hg::imgui`, bgfx, and Lua. The test linked successfully against this target alone. On macOS, `hg::foundation` references `Threads::Threads`. Calling `find_package(Threads REQUIRED)` first resolves that dependency. When switching SDKs, start with a fresh build directory and verify that `harfang_DIR` points to the intended package.
 
-Le fichier `main.cpp` ci-dessous permet de vérifier la lecture sans ouvrir de fenêtre.
+Save the following file as `main.cpp` to test loading without opening a window.
 
 ```cpp
 #include <engine/dear_imgui.h>
@@ -87,7 +93,7 @@ int main(int argc, char **argv) {
 }
 ```
 
-Depuis le répertoire contenant ces deux fichiers, définir `HG_CPPSDK_PATH` avec le chemin absolu de `install/cppsdk` et `MODEL` avec celui d’un HGS2.
+From the directory containing both files, set `HG_CPPSDK_PATH` to the absolute path of `install/cppsdk` and `MODEL` to the absolute path of an HGS2 file. Then build, install, and run the test.
 
 ```sh
 cmake -S . -B out -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -97,18 +103,18 @@ cmake --install out --config Release --component viewer
 ./package/bin/sdk_probe "$MODEL"
 ```
 
-Sur la machine de test, l’installation du consommateur a déployé `libglfw3.dylib` et `liblua54.dylib` à côté du binaire. La lecture a fonctionné après déplacement du paquet dans un chemin contenant des espaces et des accents. Le SDK de développement ne fait pas partie de la livraison utilisateur.
+On the test machine, the install step placed `libglfw3.dylib` and `liblua54.dylib` alongside the executable. The program still loaded the file after the package moved to a path containing spaces and accented characters. Leave the development SDK out of the end-user distribution.
 
-## 3. Distribuer les outils et les shaders séparément
+## 3. Package tools and shaders separately
 
-La construction SDK ci-dessus laisse les outils existants intacts. Pour les reconstruire, utiliser **un autre répertoire CMake** avec `HG_BUILD_CPP_SDK=OFF`, `HG_BUILD_ASSETC=ON` et `HG_BUILD_GAUSS_SIMPLIFY=ON`. Avec les autres options minimales de l’étape 1, construire la cible `assetc` puis installer le composant `assetc`. Le moteur définit les dépendances vers `gsplatc` et `gauss_simplify_external`.
+The SDK build above leaves existing tools untouched. To rebuild them, use **a separate CMake build directory** with `HG_BUILD_CPP_SDK=OFF`, `HG_BUILD_ASSETC=ON`, and `HG_BUILD_GAUSS_SIMPLIFY=ON`. Keep the remaining minimal options from step 1. Build the `assetc` target and install the `assetc` component. HARFANG’s build defines the dependencies on `gsplatc` and `gauss_simplify_external`.
 
-- **C++14 côté viewer.** Les exécutables `gsplatc` et `gauss_simplify` utilisent C++17. Le second se construit via un projet externe avec CMake 3.26 ou supérieur et OpenMP. Conserver la révision épinglée du fork, ses notices et le runtime OpenMP. Le premier assemblage des outils peut nécessiter un téléchargement.
-- **Ressources.** Le producteur prépare un lot contenant `core/gaussian_splatting/*`, `core/shader/*.sh` et les programmes `imgui` et `imgui_image` avec leurs fichiers `_vs.sc`, `_fs.sc` et `_varying.def`. Conserver cette arborescence pour les inclusions relatives. Le modèle de préparation est `harfang3d/tools/package_gaussian_splatting.cmake`. Ce lot n’est pas livré automatiquement dans `cppsdk/`.
-- **Construction du viewer.** Appeler `assetc -api MTL -platform osx assets assets_compiled` sur le lot préparé, en ajoutant les ressources propres au viewer. Sous Windows, utiliser `-api DX11 -platform windows`. Au lancement, monter uniquement les ressources compilées. Résoudre le paquet et les exécutables par rapport à l’application, indépendamment du répertoire courant.
-- **Distribution.** Embarquer les shaders compilés et, pour les imports et optimisations, `gsplatc`, `gauss_simplify`, leurs dépendances et leurs notices. Vérifier le lancement des outils depuis le paquet final. Les convertisseurs résident dans `assetc/toolchains/host-…-target-…/`. Ne pas déduire leur présence de celle du seul binaire `assetc`.
+- **C++ standards** — The viewer uses C++14. The `gsplatc` and `gauss_simplify` executables use C++17. GaussSimplify builds as an external project with CMake 3.26 or later and OpenMP. Keep the pinned fork revision, its license notices, and the OpenMP runtime. The first tool build may download dependencies.
+- **Shader bundle** — When packaging HARFANG, include `core/gaussian_splatting/*`, `core/shader/*.sh`, and the `_vs.sc`, `_fs.sc`, and `_varying.def` files for both `imgui` and `imgui_image`. Preserve the directory structure so relative includes resolve. See `harfang3d/tools/package_gaussian_splatting.cmake` for a working example. The `cppsdk/` installation does not include this bundle automatically.
+- **Viewer build** — Combine the shader bundle with the viewer’s own assets and run `assetc -api MTL -platform osx assets assets_compiled`. On Windows, use `-api DX11 -platform windows`. At startup, mount only compiled assets. Resolve package and executable paths relative to the application, independently of the current working directory.
+- **Distribution** — Ship the compiled shaders, `gsplatc`, `gauss_simplify`, their dependencies, and their license notices. Verify that both tools launch from the final package. Look for the converters under `assetc/toolchains/host-…-target-…/`. The presence of the `assetc` binary alone does not establish that the converters are installed.
 
-Pour reproduire la réduction de référence sur la machine de développement, exécuter depuis la racine de l’espace de travail.
+To reproduce the reference reduction on the development machine, run the following commands from the workspace root.
 
 ```sh
 tools="$PWD/install/assetc/toolchains/host-darwin-arm64-target-darwin-arm64"
@@ -120,21 +126,21 @@ work="$(mktemp -d)"
 printf '%s\n' "$work/plant.hgs"
 ```
 
-Le profil équivalent dans un `.meta` de test est `profiles.default` avec `type = gaussian-splat`, `storage = float32`, `reduction = gauss-simplify`, `max-count = 50000`, `sh-degree = 3` et `normalize = false`. Pour un traitement direct de fichier, `gsplatc` évite de produire cette métadonnée. Il appelle le fork avec `--metric appearance --opacity-mode coverage --prune-threshold 0` et rétablit la provenance et l’anticrénelage lors du retour en HGS2.
+An equivalent test `.meta` file sets `profiles.default` to use `type = gaussian-splat`, `storage = float32`, `reduction = gauss-simplify`, `max-count = 50000`, `sh-degree = 3`, and `normalize = false`. Calling `gsplatc` directly for a single file avoids creating this metadata. It invokes the fork with `--metric appearance --opacity-mode coverage --prune-threshold 0` and restores source provenance and the antialiasing flag when writing HGS2.
 
-## 4. Résultats des essais et limites
+## 4. Test results and limitations
 
-Contexte local de référence — HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABGen `bbfd559`, Apple Clang 15, CMake 4.5.1, Ninja et Dear ImGui 1.87. Le SDK a été reconstruit en Release. Les outils de conversion proviennent de la distribution `install/assetc` déjà présente. Son réducteur annonce la version 0.2.0. HARFANG épingle le fork Astrofra `harfang-quality` à `ba1d478439ba9d50cb910310373a0c34f3224889`.
+The reference environment used HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABGen `bbfd559`, Apple Clang 15, CMake 4.5.1, Ninja, and Dear ImGui 1.87. The tests used a fresh Release build of the SDK and the existing conversion tools in `install/assetc`. The installed reducer reports version 0.2.0. HARFANG pins the Astrofra `harfang-quality` fork to `ba1d478439ba9d50cb910310373a0c34f3224889`.
 
-| Vérification réalisée | Résultat observé |
+| Check | Observed result |
 | --- | --- |
-| Liaison du consommateur indépendant | Compilation en `-std=c++14`. Aucun chemin vers les sources du moteur ou de Studio dans les commandes de compilation et de liaison. Les appels à la surcharge Forward avec contexte gaussien ont été liés dans une unité de test complémentaire. |
-| Ressources Metal | Compilation des shaders gaussiens et des deux programmes ImGui par `assetc`, sans erreur. |
-| Houseplant, SPLAT SH0 | 113 648 → 50 000 splats. Les sorties HGS2 float32 de `assetc` et de l’appel direct à `gsplatc` étaient identiques octet par octet pour cet essai. |
-| Saari, SPZ v3 SH3 | 1 307 339 → 50 000 splats. Le consommateur C++14 a relu l’effectif source, le degré 3 et l’anticrénelage actif. Ce test contrôle les attributs, sans conclure sur la qualité visuelle à ce budget. |
-| Réducteur absent | Avec une cible nulle, même sortie que l’import intégral. Avec une cible de 50 000, erreur explicite et aucune sortie créée. |
-| Réexport exploratoire du fork | Un PLY synthétique de 128 splats SH3 avec anticrénelage a été converti à cible 128, sans élagage. Après réimport, PLY et SPZ gzip v3 conservent l’effectif et le degré, mais perdent le drapeau d’anticrénelage. SPLAT revient en SH0, comme prévu. |
+| Independent SDK consumer | Compiled with `-std=c++14`. The compile and link commands contained no paths to the engine or Studio source trees. A separate test translation unit linked calls to the Forward overload that takes a Gaussian splat context. |
+| Metal assets | `assetc` compiled the Gaussian splat shaders and both ImGui programs without errors. |
+| Houseplant, SPLAT SH0 | 113,648 → 50,000 splats. In this run, `assetc` and a direct call to `gsplatc` produced byte-identical float32 HGS2 files. |
+| Saari, SPZ v3 SH3 | 1,307,339 → 50,000 splats. The C++14 consumer read back the original source count, SH degree 3, and the enabled antialiasing flag. Visual quality at this budget remains unassessed. |
+| Missing reducer | A zero target produced the same output as a full import. A target of 50,000 resulted in an explicit error and no output file. |
+| Exploratory export with the fork | The input was a synthetic PLY containing 128 SH3 splats with antialiasing enabled. The target was 128 with pruning disabled. After reimport, PLY and gzip SPZ v3 retained the count and SH degree but lost the antialiasing flag. SPLAT returned SH0 as expected. |
 
-**Conséquence pour M5** — La version de sortie SPZ doit être contrôlée sur le fichier produit. La [documentation du format SPZ](https://github.com/nianticlabs/spz#file-format) décrit aussi la v4 avec Zstandard, incompatible avec le lecteur gzip v2/v3 de cette révision de HARFANG. Ajouter un cas de test dissymétrique avec rotations et SH non nuls pour détecter les inversions d’axes. Une simple relecture réussie ne valide pas la fidélité visuelle.
+**Implications for M5** — Check the SPZ version in the output file itself. The [SPZ format documentation](https://github.com/nianticlabs/spz#file-format) also covers v4 with Zstandard compression, which this HARFANG revision’s gzip v2/v3 reader cannot decode. Add an asymmetric test dataset with nonzero rotations and SH coefficients to detect axis flips. A successful reload alone cannot establish visual fidelity.
 
-Les contrats sont vérifiables dans les en-têtes installés `engine/gaussian_splat_data.h`, `engine/scene_gaussian_splat.h`, `engine/scene_forward_pipeline.h` et `engine/dear_imgui.h`. Pour maintenir les paquets, consulter côté producteur `harfang/cmake/harfangConfig.cmake.in`, `tools/gauss_simplify/README.md`, `tools/gsplatc/cook.cpp` et `doc/doc/man.AssetCompiler.md`. Ces références documentaires ne sont pas des dépendances de compilation du viewer.
+The installed headers `engine/gaussian_splat_data.h`, `engine/scene_gaussian_splat.h`, `engine/scene_forward_pipeline.h`, and `engine/dear_imgui.h` define the public APIs. For package maintenance, consult `harfang/cmake/harfangConfig.cmake.in`, `tools/gauss_simplify/README.md`, `tools/gsplatc/cook.cpp`, and `doc/doc/man.AssetCompiler.md` in the HARFANG repository. The viewer build has no dependency on these reference files.
