@@ -1,0 +1,295 @@
+#include "ui.h"
+
+#include <engine/assets.h>
+#include <engine/compute.h>
+#include <engine/dear_imgui.h>
+#include <engine/scene_forward_pipeline.h>
+#include <foundation/clock.h>
+#include <foundation/path_tools.h>
+#include <foundation/profiler.h>
+#include <foundation/string.h>
+#include <platform/input_system.h>
+#include <platform/platform.h>
+#include <platform/window_system.h>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <thread>
+#include <vector>
+
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#else
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+namespace {
+
+using namespace viewer;
+const char title[] = "HARFANG Splat Viewer";
+
+struct Options {
+    std::string file, screenshot;
+    bool smoke = false;
+};
+
+std::string asset_directory() {
+#ifdef __APPLE__
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> path(size);
+    if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
+    return hg::PathJoin(hg::GetFilePath(hg::GetAbsolutePath(path.data())), "../Resources/assets_compiled");
+#else
+    std::wstring path(32768, L'\0');
+    const DWORD size = GetModuleFileNameW(nullptr, &path[0], DWORD(path.size()));
+    if (size == 0 || size >= path.size()) return {};
+    path.resize(size);
+    return hg::PathJoin(hg::GetFilePath(hg::wchar_to_utf8(path)), "assets_compiled");
+#endif
+}
+
+float display_scale(hg::Window *window) {
+    return std::max(1.f, hg::GetWindowContentScale(window).x);
+}
+
+void load_font(ImGuiIO &io, hg::Data &font, float scale) {
+    io.Fonts->Clear();
+    ImFontConfig config;
+    config.FontDataOwnedByAtlas = false;
+    io.Fonts->AddFontFromMemoryTTF(font.GetData(), int(font.GetSize()), std::round(15 * scale), &config);
+}
+
+// The window callback borrows its strings. Defer document changes until the next frame.
+std::string dropped_file;
+void on_drop(const hg::Window *, int count, const char **files) {
+    if (count > 0) dropped_file = files[0];
+}
+
+void navigate(Camera &camera, const hg::iRect &rect, bool focused, bool &dragging) {
+    const auto &io = ImGui::GetIO();
+    const float x = io.MousePos.x - rect.sx, y = io.MousePos.y - rect.sy;
+    const float w = float(hg::GetWidth(rect)), h = float(hg::GetHeight(rect));
+    if (!focused || io.WantCaptureMouse || x < 0 || y < 0 || x >= w || y >= h) {
+        dragging = false;
+        return;
+    }
+    const bool held = io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2];
+    camera.orbit.Update(dragging && io.MouseDown[0], dragging && (io.MouseDown[1] || io.MouseDown[2]),
+        x, y, io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h, vertical_fov);
+    dragging = held;
+}
+
+std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
+    if (!context.diagnostics.empty()) return context.diagnostics.front();
+    if (context.result.ok) return {};
+    if (context.mode == hg::GSDM_Native && context.native_attempted && !hg::IsValid(context.renderer)) {
+        if (!hg::GetComputeCaps().supported)
+            return "This GPU lacks the compute features required for Gaussian splats. "
+                   "Choose Points (debug) in the Inspector to preview the capture.";
+        return "Cannot load the Gaussian shaders in assets_compiled/core/gaussian_splatting. "
+               "Rebuild viewer_assets and reinstall the application. "
+               "Choose Points (debug) in the Inspector for a preview.";
+    }
+    return context.result.message;
+}
+
+int run(hg::Window *window, const Options &options, const std::string &assets) {
+    auto font = hg::AssetToData("fonts/Roboto-Regular.ttf");
+    const auto program = hg::LoadProgramFromAssets("core/shader/imgui");
+    const auto image_program = hg::LoadProgramFromAssets("core/shader/imgui_image");
+    if (!font.GetSize() || !bgfx::isValid(program) || !bgfx::isValid(image_program)) {
+        std::cerr << "Missing UI font or compiled ImGui shaders in " << assets << ". Rebuild viewer_assets.\n";
+        if (bgfx::isValid(program)) bgfx::destroy(program);
+        if (bgfx::isValid(image_program)) bgfx::destroy(image_program);
+        return 1;
+    }
+
+    Interface ui;
+    hg::ImGuiInit(15, program, image_program, [&](ImGuiIO &io) { load_font(io, font, display_scale(window)); });
+    ui.set_scale(display_scale(window));
+    auto pipeline = hg::CreateForwardPipeline();
+    auto context = hg::CreateSceneGaussianSplatRenderContextFromAssets("core/gaussian_splatting");
+    std::unique_ptr<Capture> capture;
+    const auto sample = hg::PathJoin(assets, "samples/plant.hgs");
+    std::string pending = options.file.empty() ? sample : options.file;
+    hg::SetWindowDropCallback(window, on_drop);
+    hg::Mouse mouse;
+    hg::Keyboard keyboard;
+    int width = 0, height = 0, frames = 0;
+    bool dragging = false, quit = false, smoke_failed = false;
+    int result = options.smoke ? 1 : 0;
+    hg::reset_clock();
+
+    while (!quit && hg::IsWindowOpen(window)) {
+        hg::UpdateWindow(window);
+        int w, h, client_w, client_h;
+        if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
+            !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
+            dragging = false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            continue;
+        }
+        hg::RenderResetToWindow(window, width, height, BGFX_RESET_VSYNC);
+        const float scale = display_scale(window);
+        if (scale != ui.dpi) {
+            load_font(ImGui::GetIO(), font, scale);
+            hg::ImGuiCreateFontTexture();
+            ui.set_scale(scale);
+        }
+
+        if (!dropped_file.empty()) {
+            pending = std::move(dropped_file);
+            dropped_file.clear();
+        }
+        bool loaded = false;
+        if (!pending.empty()) {
+            loaded = open_capture(capture, pending, float(w) / h, ui.error);
+            pending.clear();
+            if (loaded) {
+                hg::SetWindowTitle(window, hg::CutFilePath(capture->path) + " - " + title);
+                dragging = false;
+            } else {
+                std::cerr << ui.error << '\n';
+                if (options.smoke) smoke_failed = true;
+            }
+        }
+
+        mouse.Update();
+        keyboard.Update();
+        const auto dt = std::max<hg::time_ns>(1, std::min(hg::tick_clock(), hg::time_from_ms(100)));
+        hg::ImGuiBeginFrame(w, h, dt, mouse.GetState(), keyboard.GetState(), {float(w) / client_w, float(h) / client_h});
+        auto action = ui.draw(capture.get(), context);
+        const bool focused = hg::WindowHasFocus(window);
+        const auto &io = ImGui::GetIO();
+        if (focused && !io.WantCaptureKeyboard) {
+            if ((io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
+            if (keyboard.Pressed(hg::K_F)) action = Action::frame;
+            if (keyboard.Pressed(hg::K_R)) action = Action::reset;
+        }
+        if (action == Action::open) {
+            std::string path;
+            if (hg::OpenFileDialog("Open Gaussian Splat", {{"HARFANG Gaussian Splat", "*.hgs"}}, path))
+                pending = path;
+            dragging = false;
+        } else if (action == Action::sample) {
+            pending = sample;
+        } else if (action == Action::close) {
+            capture.reset();
+            hg::SetWindowTitle(window, title);
+        } else if (action == Action::quit) {
+            quit = true;
+        }
+
+        bgfx::ViewId next = 0;
+        const auto rect = ui.viewport;
+        const float gray = ui.background;
+        if (capture && hg::GetWidth(rect) > 0 && hg::GetHeight(rect) > 0) {
+            const float aspect = float(hg::GetWidth(rect)) / hg::GetHeight(rect);
+            auto &camera = capture->camera;
+            if (loaded || action == Action::reset || action == Action::frame)
+                camera.frame(aspect, action != Action::frame);
+            navigate(camera, rect, focused && !options.smoke, dragging);
+            if (options.smoke) {
+                if (frames == 7) camera.orbit.Update(true, false, 320, 180, 35, 18, 1, 640, 360);
+                if (frames == 11) camera.frame(aspect, true);
+                context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
+            }
+
+            capture->scene.canvas.color = {gray, gray, gray};
+            capture->scene.Update(dt);
+            hg::SceneForwardPipelinePassViewId passes{};
+            hg::SubmitSceneToPipeline(next, capture->scene, rect, camera.view(aspect), pipeline,
+                capture->resources, passes, context);
+            const auto message = render_error(context);
+            if (!message.empty()) {
+                if (frames == 0 || loaded) std::cerr << message << '\n';
+                ImGui::SetNextWindowPos({16 * scale, rect.sy + 16 * scale});
+                ImGui::SetNextWindowSize({std::min(460 * scale, float(rect.ex) - 16 * scale), 0});
+                ImGui::Begin("Rendering error", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+                ImGui::TextWrapped("%s", message.c_str());
+                ImGui::End();
+            }
+            if (options.smoke && !smoke_failed) {
+                const bool valid_count = context.mode == hg::GSDM_Points
+                    ? context.result.count > 0 && context.result.count <= context.preview_max_points
+                    : context.result.count == capture->count && context.result.gpu_bytes > 0;
+                if (!context.result.ok || !message.empty() || !valid_count) {
+                    std::cerr << "Smoke test failed to submit the capture at frame " << frames << ".\n";
+                    smoke_failed = true;
+                }
+            }
+        } else {
+            hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
+            bgfx::touch(next++);
+        }
+        bgfx::setViewClear(next, BGFX_CLEAR_NONE);
+        hg::ImGuiEndFrame(next);
+        if (frames == 5 && !options.screenshot.empty())
+            bgfx::requestScreenShot(BGFX_INVALID_HANDLE, options.screenshot.c_str());
+        bgfx::frame();
+        hg::EndProfilerFrame();
+        ++frames;
+        if (options.smoke) {
+            if (smoke_failed && (options.screenshot.empty() || frames >= 8)) break;
+            if (frames == 9) hg::SetWindowClientSize(window, 900, 600);
+            if (frames == 16) {
+                if (!capture || client_w != 900 || client_h != 600) {
+                    std::cerr << "Smoke test failed to resize the window with an active capture.\n";
+                    break;
+                }
+                std::cout << "Forward smoke test: " << context.result.count << " splats, "
+                          << w << "x" << h << " framebuffer, " << client_w << "x" << client_h << " client\n";
+                result = 0;
+                quit = true;
+            }
+        }
+    }
+
+    hg::DestroySceneGaussianSplatRenderContext(context);
+    capture.reset();
+    hg::DestroyForwardPipeline(pipeline);
+    hg::ImGuiShutdown();
+    return result;
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    Options options;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--smoke") options.smoke = true;
+        else if (arg == "--screenshot" && i + 1 < argc) options.screenshot = argv[++i];
+        else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
+        else {
+            std::cerr << "Usage: harfang-splat-viewer [capture.hgs] [--smoke] [--screenshot output-stem]\n";
+            return arg == "--help" ? 0 : 2;
+        }
+    }
+    const auto assets = asset_directory();
+    if (assets.empty() || !hg::AddAssetsFolder(assets.c_str())) {
+        std::cerr << "Cannot mount compiled assets at " << assets << ". Rebuild viewer_assets.\n";
+        return 1;
+    }
+    hg::InitPlatform();
+    hg::SetHiDPIMode(hg::HDPIM_Enabled);
+    hg::WindowSystemInit();
+    hg::InputInit();
+    auto window = hg::RenderInit(title, 1160, 720, HG_DEFAULT_RENDERER_TYPE, BGFX_RESET_VSYNC);
+    int status = 1;
+    if (window) {
+        status = run(window, options, assets);
+        hg::RenderShutdown();
+        hg::DestroyWindow(window);
+    } else {
+        std::cerr << "Could not open a window with the " << HG_GRAPHIC_API << " renderer.\n";
+    }
+    hg::InputShutdown();
+    hg::WindowSystemShutdown();
+    hg::RemoveAssetsFolder(assets.c_str());
+    return status;
+}

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "default": {
+      "type": "gaussian-splat",
+      "storage": "quantized",
+      "pre-rotate": [180, 0, 0],
+      "max-count": 0
+    }
+  }
+}

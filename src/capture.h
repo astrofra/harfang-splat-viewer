@@ -1,0 +1,35 @@
+#pragma once
+
+#include <engine/scene_gaussian_splat.h>
+#include <engine/trackball_controller.h>
+#include <memory>
+#include <string>
+
+namespace viewer {
+
+const float vertical_fov = hg::Pi / 3.f;
+
+struct Camera {
+    hg::TrackballController orbit;
+    hg::Vec3 center = hg::Vec3::Zero;
+    float radius = 1.f;
+
+    void frame(float aspect, bool reset_orientation);
+    hg::ViewState view(float aspect) const;
+};
+
+// Each document owns a separate resource cache, including on same-path reloads.
+struct Capture {
+    hg::PipelineResources resources;
+    hg::Scene scene;
+    hg::GaussianSplat splat;
+    Camera camera;
+    std::string path;
+    uint32_t count = 0, source_count = 0, degree = 0;
+    size_t file_bytes = 0;
+};
+
+bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, float aspect, std::string &error);
+std::string format_count(uint32_t count);
+
+} // namespace viewer

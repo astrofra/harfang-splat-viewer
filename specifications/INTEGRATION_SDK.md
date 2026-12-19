@@ -1,8 +1,8 @@
 # HARFANG C++ SDK integration
 
-This guide covers milestone M0 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
+This guide covers milestones M0 and M1 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
 
-**C++14 compatibility was verified on macOS ARM64.** An independent CMake project compiled and linked calls to the Forward pipeline, Gaussian splat rendering, and Dear ImGui against the installed HARFANG 3.4.0 SDK. The executable read HGS2 files produced by actual reduction runs. Runtime testing covered CPU-side loading. Rendering in a window and packaging for Windows still need validation.
+**C++14 compatibility was verified on macOS ARM64.** The [viewer](../README.md) builds against the installed HARFANG 3.4.0 SDK and renders HGS2 captures in a Metal window with the classic Forward pipeline and Dear ImGui. Windows builds and packaging still need validation.
 
 ## Boundary between the two projects
 
@@ -10,7 +10,7 @@ This guide covers milestone M0 of the [development roadmap](ROADMAP.md) and reco
 | --- | --- |
 | `cppsdk/` | CMake package, public headers, libraries, and shared dependencies. The viewer links to HARFANG exclusively through this package. |
 | `assetc/` | Executable tools built from the same revision. `assetc` and `shaderc` prepare application assets. `gsplatc` and `gauss_simplify` process user files. |
-| `core/` shader bundle | A versioned subset of the HARFANG asset package, distributed separately from the SDK. Prepare it once when packaging HARFANG so the viewer can compile it without an engine checkout. |
+| `core-package/core/` shader bundle | The matching HARFANG asset package or its shader subset. Prepare it once when packaging HARFANG so the viewer can compile it without an engine checkout. |
 
 The viewer’s CMake project must never call `add_subdirectory` on HARFANG, download its sources, include private directories, or search for libraries in a previous `build/` directory. Configuration should fail with a clear error if the SDK is incomplete. To verify independence, rebuild the viewer using only its own repository and the three packages above.
 
@@ -46,7 +46,7 @@ Record the engine revision, architecture, graphics API, and build configuration 
 
 ## 2. Link against the installed package
 
-Create a separate directory for this minimal test project. Save the following file as `CMakeLists.txt`. When integrating the viewer, replace the test target with the application target.
+The [viewer CMake project](../CMakeLists.txt) consumes the installed package directly. For a minimal diagnostic probe without the viewer or shader tools, create a separate directory and save the following file as `CMakeLists.txt`.
 
 ```cmake
 cmake_minimum_required(VERSION 3.26)
@@ -112,7 +112,15 @@ The SDK build above leaves existing tools untouched. To rebuild them, use **a se
 - **C++ standards** — The viewer uses C++14. The `gsplatc` and `gauss_simplify` executables use C++17. GaussSimplify builds as an external project with CMake 3.26 or later and OpenMP. Keep the pinned fork revision, its license notices, and the OpenMP runtime. The first tool build may download dependencies.
 - **Shader bundle** — When packaging HARFANG, include `core/gaussian_splatting/*`, `core/shader/*.sh`, and the `_vs.sc`, `_fs.sc`, and `_varying.def` files for both `imgui` and `imgui_image`. Preserve the directory structure so relative includes resolve. See `harfang3d/tools/package_gaussian_splatting.cmake` for a working example. The `cppsdk/` installation does not include this bundle automatically.
 - **Viewer build** — Combine the shader bundle with the viewer’s own assets and run `assetc -api MTL -platform osx assets assets_compiled`. On Windows, use `-api DX11 -platform windows`. At startup, mount only compiled assets. Resolve package and executable paths relative to the application, independently of the current working directory.
-- **Distribution** — Ship the compiled shaders, `gsplatc`, `gauss_simplify`, their dependencies, and their license notices. Verify that both tools launch from the final package. Look for the converters under `assetc/toolchains/host-…-target-…/`. The presence of the `assetc` binary alone does not establish that the converters are installed.
+- **Distribution** — M1 ships compiled assets and the SDK runtime libraries. For M2–M3, add `gsplatc`, `gauss_simplify`, their dependencies, and their license notices. Verify that both tools launch from the final package. Look for the converters under `assetc/toolchains/host-…-target-…/`. The presence of the `assetc` binary alone does not establish that the converters are installed.
+
+To publish the full matching core package from the workspace root, run the following command as part of the HARFANG packaging step. The viewer reads only the installed copy. Use a fresh package directory when changing revisions.
+
+```sh
+cmake -E copy_directory harfang3d/core-package install/core-package
+```
+
+Once all three packages are available, follow the [viewer build instructions](../README.md#build-on-macos). The [asset build](../cmake/Assets.cmake) selects the required shaders and compiles the bundled Houseplant source. Its `.meta` settings apply a 180° X rotation and preserve all 113,648 splats.
 
 To reproduce the reference reduction on the development machine, run the following commands from the workspace root.
 
@@ -141,7 +149,7 @@ cmake --build build/viewer --config Release --target installer
 3. **Generate the script.** Use CMake’s `configure_file(... @ONLY)` to generate `install.iss` from a viewer-owned `packaging/windows/install.iss.in`. Set `AppVersion` from `PROJECT_VERSION`. Assign a unique [Inno Setup AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) to the viewer and keep it stable across upgrades. Set both `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` to `x64compatible`. Package only the verified staging directory.
 4. **Compile and verify.** Locate the [Inno Setup command-line compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm) (`ISCC.exe`) on the Windows packaging machine. Run it on the generated script and write `Harfang-Splat-Viewer-<version>-win64-Setup.exe` to `build/package/`. Fail the installer target if the compiler or a required file is missing, compilation fails, or no fresh installer appears. Ordinary viewer builds should work without Inno Setup.
 
-Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist). The installer is a planned deliverable. The macOS tests below cover SDK integration and conversion only.
+Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist). The installer is a planned deliverable.
 
 ## 4. Test results and limitations
 
@@ -150,7 +158,10 @@ The reference environment used HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABG
 | Check | Observed result |
 | --- | --- |
 | Independent SDK consumer | Compiled with `-std=c++14`. The compile and link commands contained no paths to the engine or Studio source trees. A separate test translation unit linked calls to the Forward overload that takes a Gaussian splat context. |
+| Isolated viewer build | Copied the viewer and the three published packages into a temporary directory. Configured, built, ran both CTest tests, and installed. After moving the SDK and viewer project away, the app opened an external HGS2 file with spaces, accents and an uppercase extension. |
 | Metal assets | `assetc` compiled the Gaussian splat shaders and both ImGui programs without errors. |
+| Forward and HiDPI | Rendered Houseplant (113,648 splats, SH0) and a full Saari HGS2 conversion (1,307,339 splats, SH3). Verified the rendered frames, GPU submissions, orbit, zoom, reset and the point preview. Resizing the window to 900 × 600 logical units yielded a 1,800 × 1,200 framebuffer. |
+| Failure handling | The CPU test kept the previous document after a truncated HGS2, an unsupported extension, and a missing file. In a separate app copy, removing `project.sc` displayed a shader error with recovery instructions and failed the smoke test. |
 | Houseplant, SPLAT SH0 | 113,648 → 50,000 splats. In this run, `assetc` and a direct call to `gsplatc` produced byte-identical float32 HGS2 files. |
 | Saari, SPZ v3 SH3 | 1,307,339 → 50,000 splats. The C++14 consumer read back the original source count, SH degree 3, and the enabled antialiasing flag. Visual quality at this budget remains unassessed. |
 | Missing reducer | A zero target produced the same output as a full import. A target of 50,000 resulted in an explicit error and no output file. |

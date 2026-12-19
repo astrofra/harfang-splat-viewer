@@ -1,0 +1,13 @@
+Houseplant by Marcel Padilla
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/marcelpadilla/splats/tree/c3e5ec0a8ddb3ab26f28a067a29d272fe1a23411/data/plant
+
+The bundled source plant.splat is unmodified. At build time, gsplatc rotates
+the capture 180 degrees around X for an upright view and converts all 113,648
+splats to quantized HGS2. The author does not endorse this project.
+
+Roboto Regular, copyright 2011 Google Inc.
+Distributed unmodified under the Apache License, Version 2.0.
+See fonts/Roboto-LICENSE.txt.
+https://github.com/googlefonts/roboto-2/blob/38062f4b4a0be4346d07a928408da21602545e9e/src/hinted/Roboto-Regular.ttf

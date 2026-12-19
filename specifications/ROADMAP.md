@@ -4,7 +4,7 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
-The [SDK integration guide](INTEGRATION_SDK.md) covers the build commands, the boundary between the two projects, and the tests run on macOS ARM64. The milestones below describe the work planned for the viewer repository.
+**Implemented through M1 on macOS ARM64.** The [build and usage guide](../README.md) covers the standalone C++14 viewer, the Houseplant sample, and HGS2 navigation. The [SDK integration guide](INTEGRATION_SDK.md) records the package boundary and verification results. M2 will add asynchronous source import to the existing file picker and drop target.
 
 ## User workflow
 
