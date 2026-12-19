@@ -63,7 +63,7 @@ if(gpu)
          "shots":[{"name":"range","mode":"depth"}]}
     ]=])
     execute_process(COMMAND "${exe}" --render "${scratch}/snapshot.json" WORKING_DIRECTORY "${package}"
-        OUTPUT_VARIABLE report TIMEOUT 45 COMMAND_ERROR_IS_FATAL ANY)
+        OUTPUT_VARIABLE report ENCODING UTF-8 TIMEOUT 45 COMMAND_ERROR_IS_FATAL ANY)
     string(JSON manifest GET "${report}" manifest)
     file(READ "${manifest}" details)
     string(JSON visible GET "${details}" frames range 0 foreground_pixels)
