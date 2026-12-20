@@ -215,6 +215,7 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     }
     if (!ImGui::CollapsingHeader("Camera controls")) return;
     field("Toggle Fly", "V");
+    field("Toggle inertia", "I");
     if (capture.camera.motion.flying()) {
         field("Move", fly_keys() + " or arrows");
         field("Look", "Left / right drag");
@@ -226,6 +227,7 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
         field("Pan", "Middle / right drag");
         field("Zoom", "Scroll");
     }
+    field("Release pointer", "Esc");
     field("Frame all", "F");
     field("Reset view", "R");
 }
@@ -517,7 +519,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             if (ImGui::MenuItem("Reset View", "R", false, capture != nullptr)) action = Action::reset;
             if (ImGui::MenuItem("First training camera", nullptr, false, doc.has_training_view)) doc.training_view();
             if (ImGui::MenuItem("Fly", "V", fly, capture != nullptr)) action = Action::toggle_fly;
-            ImGui::MenuItem("Inertia", "I", &inertia, !fly);
+            ImGui::MenuItem("Inertia", "I", &inertia);
             ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr && !doc.training());
             ImGui::MenuItem("Inspector", nullptr, &inspector);
             ImGui::EndMenu();
@@ -559,14 +561,16 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
                 "Toggle Fly (V)\n%s or arrows to move, drag to look.\nSpace / X to rise or descend. Scroll for speed, hold Shift to boost.",
                 fly_keys().c_str());
         }
-        if (space >= 670 && !fly) {
+        if (space >= 670) {
             ImGui::SameLine();
             ImGui::Checkbox("Inertia", &inertia);
-            hint("Smooth orbit, pan and zoom. Press I to toggle.");
-        } else if (space >= 670 && fly) {
-            ImGui::SameLine();
-            ImGui::TextColored(accent, "%.2gx", capture->camera.motion.fly_speed());
-            hint("Scroll in the viewport to adjust flight speed.");
+            hint(fly ? "Smooth movement and turns. Press I to toggle."
+                     : "Smooth orbit, pan and zoom. Press I to toggle.");
+            if (fly) {
+                ImGui::SameLine();
+                ImGui::TextColored(accent, "%.2gx", capture->camera.motion.fly_speed());
+                hint("Scroll in the viewport to adjust flight speed.");
+            }
         }
     }
     if (side > 0) {

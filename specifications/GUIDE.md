@@ -84,13 +84,17 @@ File operations use temporary storage. Keep disk space available for the source 
 | Fit the capture and keep the current orientation | F |
 | Restore the initial orientation and framing | R |
 
-**Inertia** starts enabled. Orbit and pan ease into a drag and coast briefly on release. The wheel moves smoothly towards the requested distance. Reverse the wheel to cancel pending travel. Turn inertia off for direct tracking and immediate stops. Framing, resetting the view and leaving the viewport clear any remaining motion.
+Start a drag inside the 3D view to orbit, pan or look around in Fly. The pointer disappears while you drag, so you can keep moving past the edge of the window or screen. Release the mouse button or press **Esc** to restore the pointer at the starting position. Switching to another application also releases the pointer.
+
+**Inertia** starts enabled. Orbit and pan ease into a drag and coast briefly on release. The wheel moves smoothly towards the requested distance. Reverse the wheel to cancel pending travel. Turn inertia off for direct tracking and immediate stops. Framing, resetting the view and losing window focus clear any remaining motion.
 
 Use **View → Inspector** to toggle the side panel. Change the background or opacity, or choose **Points (debug)** for a reduced preview. These display controls leave the file unchanged. Choose **File → Open Houseplant Sample** to return to the example.
 
 ### Fly through a capture
 
-Press **V** and keep the pointer over the 3D view. Drag with the left or right mouse button to look around from your current position. Forward follows your gaze, including when you look up or down. Release the keys to stop immediately.
+Press **V** to enter Fly. Drag with the left or right mouse button in the 3D view to look around. Forward follows your gaze, including when you look up or down. Movement keys keep working over the toolbar and outside the window while Splat Workbench has focus and no control is using the keyboard.
+
+With **Inertia** on, the camera accelerates smoothly and glides briefly after you release the keys. You can look around during the glide without changing course. Turns ease to a stop more quickly than movement. Press **I** to cancel any remaining motion and switch to direct control. Press **I** again to restore smoothing. Orbit and Fly share this setting.
 
 | Action | AZERTY | QWERTY | Alternative |
 | --- | --- | --- | --- |
@@ -101,7 +105,7 @@ Press **V** and keep the pointer over the 3D view. Drag with the left or right m
 
 Scroll up to increase speed or down for fine adjustments. The initial speed scales with the distance to the orbit pivot, so you can zoom in before entering Fly for a slower start. **Inspector → Camera controls** shows the key names for your keyboard layout.
 
-Press **V** again to resume orbiting without moving the camera. **F** frames the capture, **R** restores the starting view and **View → First training camera** recalls the calibrated view when available. All three return to orbit mode.
+**Reset View** or **R** restores the starting view and stops the camera. You stay in Fly with the same speed setting and can move forward immediately. Press **V** to resume orbiting from the current viewpoint. **F** frames the capture and **View → First training camera** recalls the calibrated view when available. Both return to orbit mode.
 
 ## Build on macOS
 

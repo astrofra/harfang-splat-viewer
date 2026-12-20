@@ -98,23 +98,69 @@ void on_drop(const hg::Window *, int count, const char **files) {
     if (count > 0) dropped_file = files[0];
 }
 
-void navigate(Camera &camera, const hg::iRect &rect, const hg::KeyboardState &keys, bool active, float seconds, bool inertia) {
+struct CameraDrag {
+    hg::Mouse mouse;
+    int button = -1, x = 0, y = 0;
+    bool restore_pending = false;
+
+    bool active() const { return button >= 0; }
+
+    void release() {
+        if (!active() && !restore_pending) return;
+        button = -1;
+        // GLFW frees the cursor on blur. HARFANG can restore normal mode
+        // only once the window has focus again.
+        restore_pending = !hg::GetWindowInFocus();
+        if (!restore_pending) hg::ShowCursor();
+    }
+
+    hg::MouseState read(bool focused) {
+        if (!focused || restore_pending) release();
+        mouse.Update();
+        if (!active()) return mouse.GetState();
+        // ImGui sees a stationary pointer through the release frame. Only
+        // the camera consumes relative motion and scrolling during a drag.
+        if (!mouse.Down(button)) release();
+        hg::MouseState pointer{};
+        pointer.x = x;
+        pointer.y = y;
+        return pointer;
+    }
+
+    void begin(bool fly) {
+        if (mouse.Pressed(hg::MB_0)) button = hg::MB_0;
+        else if (mouse.Pressed(hg::MB_1)) button = hg::MB_1;
+        else if (!fly && mouse.Pressed(hg::MB_2)) button = hg::MB_2;
+        else return;
+        x = mouse.X();
+        y = mouse.Y();
+        hg::DisableCursor();
+    }
+};
+
+void navigate(Camera &camera, const hg::iRect &rect, CameraDrag &drag, const hg::Vec2 &mouse_scale,
+        const hg::KeyboardState &keys, bool active, float seconds, bool inertia) {
     const auto &io = ImGui::GetIO();
     const float x = io.MousePos.x - rect.sx, y = io.MousePos.y - rect.sy;
     const float w = float(hg::GetWidth(rect)), h = float(hg::GetHeight(rect));
-    if (!active || io.WantCaptureMouse || x < 0 || y < 0 || x >= w || y >= h) {
+    const bool fly = camera.motion.flying();
+    const bool in_view = !io.WantCaptureMouse && x >= 0 && y >= 0 && x < w && y < h;
+    const bool keyboard_busy = io.WantCaptureKeyboard || io.WantTextInput || ImGui::IsAnyItemActive() ||
+        io.KeyCtrl || io.KeyAlt || io.KeySuper;
+    if (!active || (fly && keyboard_busy) || (!fly && !in_view && !drag.active())) {
+        drag.release();
         camera.motion.interrupt();
         return;
     }
-    Gesture input{camera.colmap_view ? w - x : x, y,
-        camera.colmap_view ? -io.MouseDelta.x : io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h,
-        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]};
-    if (camera.motion.flying()) {
-        input.orbit = io.MouseDown[0] || io.MouseDown[1];
-        input.pan = false;
-        if (!io.WantCaptureKeyboard && !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper)
-            input.move = fly_movement(keys, camera.colmap_view);
-    }
+    if (in_view && !drag.active()) drag.begin(fly);
+    const float dx = drag.active() ? drag.mouse.DtX() * mouse_scale.x : 0.f;
+    const float dy = drag.active() ? -drag.mouse.DtY() * mouse_scale.y : 0.f;
+    const float wheel = (in_view || drag.active()) ? drag.mouse.WheelDelta() : 0.f;
+    const bool rotate = drag.active() && (fly || drag.button == hg::MB_0);
+    Gesture input{camera.colmap_view ? w - x : x, y, camera.colmap_view ? -dx : dx, dy, wheel,
+        w, h, rotate, drag.active() && !rotate};
+    if (fly) input.move = fly_movement(keys, camera.colmap_view);
+    else if (rotate) input.anchor_orbit();
     camera.motion.update(camera.orbit, input, seconds, inertia, camera.fov);
 }
 
@@ -153,7 +199,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     std::string pending = options.file.empty() ? sample : options.file;
     auto pending_project = options.colmap_project;
     hg::SetWindowDropCallback(window, on_drop);
-    hg::Mouse mouse;
+    CameraDrag drag;
     hg::Keyboard keyboard;
     int width = 0, height = 0, frames = 0;
     bool quit = false, smoke_failed = false;
@@ -165,6 +211,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         int w, h, client_w, client_h;
         if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
             !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
+            drag.release();
             if (doc.original) doc.original->camera.motion.interrupt();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
@@ -207,13 +254,14 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 doc.optimized->degree != doc.original->degree) smoke_failed = true;
         }
 
-        mouse.Update();
+        const bool focused = hg::WindowHasFocus(window);
+        const auto pointer = drag.read(focused);
+        const hg::Vec2 mouse_scale{float(w) / client_w, float(h) / client_h};
         keyboard.Update();
         const auto elapsed = hg::tick_clock();
         const auto dt = std::max<hg::time_ns>(1, std::min(elapsed, hg::time_from_ms(100)));
-        hg::ImGuiBeginFrame(w, h, dt, mouse.GetState(), keyboard.GetState(), {float(w) / client_w, float(h) / client_h});
+        hg::ImGuiBeginFrame(w, h, dt, pointer, keyboard.GetState(), mouse_scale);
         auto action = ui.draw(doc, context);
-        const bool focused = hg::WindowHasFocus(window);
         const auto &io = ImGui::GetIO();
         const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
         if (focused && !popup && !io.WantCaptureKeyboard && !io.WantTextInput) {
@@ -222,9 +270,11 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
             if (keyboard.Pressed(hg::K_R)) action = Action::reset;
             if (!io.KeyCtrl && !io.KeyAlt && !io.KeySuper && keyboard.Pressed(hg::K_V)) action = Action::toggle_fly;
-            if (keyboard.Pressed(hg::K_I) && (!doc.original || !doc.original->camera.motion.flying()))
-                ui.inertia = !ui.inertia;
+            if (!io.KeyCtrl && !io.KeyAlt && !io.KeySuper && keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
         }
+        const bool can_navigate = focused && !popup && action == Action::none && !loaded &&
+            doc.error.empty() && !keyboard.Down(hg::K_Escape);
+        if (!can_navigate) drag.release(); // before entering any native file dialog
         if (action == Action::open) {
             std::string path;
             if (hg::OpenFileDialog("Open Gaussian Splat", {{"Gaussian splats", "*.hgs;*.ply;*.splat;*.spz"}}, path))
@@ -287,15 +337,14 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             else if (action == Action::toggle_fly) camera.motion.toggle_fly(camera.orbit);
             if (options.smoke) {
                 if (frames == 13) camera.motion.toggle_fly(camera.orbit);
-                const bool drag = frames == 6 || frames == 7 || frames >= 13;
+                const bool rotating = frames == 6 || frames == 7 || frames >= 13;
                 camera.motion.update(camera.orbit, {320, 180, 35, 18, frames == 9 ? 1.f : 0.f,
-                    640, 360, drag, false, frames >= 13 ? hg::Vec3::Front : hg::Vec3::Zero},
+                    640, 360, rotating, false, frames >= 13 ? hg::Vec3::Front : hg::Vec3::Zero},
                     1.f / 60.f, ui.inertia, vertical_fov);
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
             } else {
-                navigate(camera, rect, keyboard.GetState(), focused && !popup && action == Action::none && !loaded && doc.error.empty(),
-                    hg::time_to_sec_f(elapsed), ui.inertia);
+                navigate(camera, rect, drag, mouse_scale, keyboard.GetState(), can_navigate, hg::time_to_sec_f(elapsed), ui.inertia);
             }
 
             capture->scene.canvas.color = {gray, gray, gray};
@@ -322,6 +371,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 }
             }
         } else {
+            drag.release();
             if (doc.original) doc.original->camera.motion.interrupt();
             hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
             bgfx::touch(next++);
@@ -350,6 +400,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         }
     }
 
+    drag.release();
     hg::DestroySceneGaussianSplatRenderContext(context);
     doc.close();
     hg::DestroyForwardPipeline(pipeline);

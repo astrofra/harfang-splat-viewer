@@ -71,7 +71,7 @@ Keep all project documentation in English. Use English for application labels, t
 ```
 
 - **Studio styling** — Use a graphite background (`#1D2024`), dark fields (`#2B2F35`), light text (`#E8EBEF`), blue accents (`#19A3F4`), nearly square corners, and thin dividers. Recalculate sizes from logical dimensions when display density changes. Use the Dear ImGui version bundled with the SDK.
-- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `V` to [fly through the capture](GUIDE.md#fly-through-a-capture) with ZQSD, WASD or the arrow keys. Press `C` to compare versions, `I` to toggle orbit inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
+- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `V` to [fly through the capture](GUIDE.md#fly-through-a-capture) with ZQSD, WASD or the arrow keys. Press `C` to compare versions, `I` to toggle inertia in either mode, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
 - **Application states** — Show **Open Gaussian Splat…** when no file is open. During processing, display the current step, elapsed time, and **Cancel**. If the user changes settings, keep the values that produced the last result visible. Label any point-cloud preview **Points (debug)**.
 - **Comparison** — Keep framing, field of view, background, orientation, and render settings identical. Display one version at a time. Report source file size, actual export size, and estimated GPU memory separately. A smaller file does not guarantee a higher frame rate.
 
@@ -88,7 +88,9 @@ Keep all project documentation in English. Use English for application labels, t
 
 The [C++ navigation controller](../src/navigation.cpp) uses HARFANG's trackball for raw orbit, pan and zoom input. Filter angular velocity in camera space and pan velocity in world space with a 60 ms response and exponential damping of 5 per second. Cap speeds at 3 radians per second for rotation and three camera distances per second for translation. Apply a critically damped spring with angular frequency 20 per second to log distance for proportional zoom.
 
-The toolbar and **View → Inertia** share one session setting, enabled at launch. Clear momentum on a new gesture, focus loss, UI capture, framing, reset, capture replacement, disabling inertia and stalls longer than 100 ms. Keep direct input available on slow frames. The [reference test](../tests/navigation_tests.cpp) checks a recorded 60 Hz trajectory and compares coasting at 30 and 120 Hz without requiring the Lua runtime.
+In Fly, smooth world-space velocity with a 120 ms time constant and yaw and pitch rates with a 60 ms time constant. Releasing a key or mouse button sets the requested velocity to zero. A new drag stops the previous turn while preserving linear motion.
+
+The toolbar and **View → Inertia** share one session setting, enabled at launch. Clear momentum on mode changes, focus loss, UI capture, framing, reset, capture replacement, disabling inertia and stalls longer than 100 ms. Keep direct input available on slow frames. The [reference test](../tests/navigation_tests.cpp) checks a recorded 60 Hz trajectory and compares coasting at 30 and 120 Hz without requiring the Lua runtime.
 
 ### M2–M3 · Preserve the original and generate an optimized version
 

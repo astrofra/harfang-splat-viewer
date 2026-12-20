@@ -100,6 +100,30 @@ int main() {
     direct.step(zoom, 1, true, 0.15f);
     CHECK(near(direct.camera.distance, expected.distance * std::exp(-2.f * expected.dolly_speed)));
 
+    // A horizontal drag at the rim keeps rotating for several screen widths.
+    // Moving back through the same deltas must undo that rotation.
+    for (bool inertia : {false, true}) {
+        Fixture continuous;
+        auto edge = orbit;
+        edge.x = edge.width - 1.f;
+        edge.y = edge.height * 0.5f;
+        edge.dy = 0.f;
+        auto forward = edge;
+        forward.anchor_orbit();
+        continuous.step(forward, 1, inertia);
+        for (int i = 0; i < 240; ++i) {
+            const auto before = continuous.camera.orientation;
+            continuous.step(forward, 1, inertia);
+            CHECK(continuous.camera.orientation != before);
+        }
+        if (!inertia) {
+            edge.dx = -edge.dx;
+            edge.anchor_orbit();
+            continuous.step(edge, 240, false);
+            CHECK(near(continuous.camera.orientation.y, 0.f));
+        }
+    }
+
     auto wheel = zoom;
     for (const float direction : {1000.f, -1000.f}) {
         wheel.wheel = direction;
@@ -135,17 +159,17 @@ int main() {
     CHECK(flight.navigation.flying() && flight.camera.orientation == initial);
     flight.step(orbit); // discard the first drag delta
     CHECK(flight.camera.orientation == initial);
-    flight.step(orbit, 5);
+    flight.step(orbit, 5, false);
     const auto world = flight.camera.ComputeWorld();
     CHECK(near(hg::Len(hg::GetT(world) - eye), 0.f));
     CHECK(hg::Dot(hg::GetZ(world), hg::Rotate(initial, hg::Vec3::Right)) > 0.f);
     CHECK(hg::Dot(hg::GetZ(world), hg::Rotate(initial, hg::Vec3::Up)) > 0.f);
-    flight.step(zoom, 2);
+    flight.step(zoom, 2, false);
     CHECK(near(flight.navigation.fly_speed(), 2.f) && near(flight.camera.distance, 3.f));
     auto travel = idle;
     travel.move = movement({hg::K_W});
     auto faster = flight;
-    flight.step(travel, 30, true, 1.f / 30.f);
+    flight.step(travel, 30, false, 1.f / 30.f);
     faster.step(travel, 120, false, 1.f / 120.f);
     CHECK(near(hg::Len(flight.camera.target - faster.camera.target), 0.f));
     CHECK(near(hg::Len(hg::GetT(flight.camera.ComputeWorld()) - eye - hg::GetZ(world) * 3.f), 0.f));
@@ -158,6 +182,63 @@ int main() {
     flight.navigation.toggle_fly(flight.camera);
     flight.step(idle, 10);
     CHECK(!flight.navigation.flying() && flight.camera.target == end.target && flight.camera.orientation == end.orientation);
+
+    // At 30 and 120 Hz, a held key ramps up and release produces the same glide.
+    Fixture glide;
+    glide.navigation.toggle_fly(glide.camera);
+    auto fast_glide = glide;
+    glide.step(travel, 1, true, 1.f / 30.f);
+    const float first = glide.camera.target.z;
+    CHECK(first > 0.f && first < 1.5f / 30.f);
+    glide.step(travel, 1, true, 1.f / 30.f);
+    CHECK(glide.camera.target.z > first * 2.f);
+    glide.step(travel, 28, true, 1.f / 30.f);
+    fast_glide.step(travel, 120, true, 1.f / 120.f);
+    const float release = glide.camera.target.z;
+    CHECK(near(release, fast_glide.camera.target.z) && release < 1.5f);
+    glide.step(idle, 6, true, 1.f / 30.f);
+    fast_glide.step(idle, 24, true, 1.f / 120.f);
+    CHECK(glide.camera.target.z > release && near(glide.camera.target.z, fast_glide.camera.target.z));
+    glide.step(idle, 90);
+    CHECK(near(glide.camera.target.z, 1.5f));
+    const auto rest = glide.camera.target;
+    glide.step(idle, 10);
+    CHECK(glide.camera.target == rest);
+
+    // A turn eases out at the same eye position and converges to the direct look angle.
+    Fixture turn;
+    turn.navigation.toggle_fly(turn.camera);
+    auto direct_turn = turn;
+    turn.step(orbit, 6);
+    direct_turn.step(orbit, 6, false);
+    const float yaw = turn.camera.orientation.y;
+    CHECK(yaw > 0.f && yaw < direct_turn.camera.orientation.y);
+    auto fast_turn = turn;
+    turn.step(idle, 6, true, 1.f / 30.f);
+    fast_turn.step(idle, 24, true, 1.f / 120.f);
+    CHECK(turn.camera.orientation.y > yaw && near(turn.camera.orientation.y, fast_turn.camera.orientation.y));
+    turn.step(idle, 60);
+    CHECK(near(turn.camera.orientation.y, direct_turn.camera.orientation.y));
+    CHECK(near(turn.camera.orientation.x, direct_turn.camera.orientation.x));
+    CHECK(near(hg::Len(hg::GetT(turn.camera.ComputeWorld()) - hg::Vec3::Back * 3.f), 0.f));
+
+    // Turning during a glide leaves the direction of travel unchanged.
+    Fixture moving;
+    moving.navigation.toggle_fly(moving.camera);
+    moving.step(travel, 20);
+    const auto before_turn = hg::GetT(moving.camera.ComputeWorld());
+    moving.step(orbit, 4);
+    const auto delta = hg::GetT(moving.camera.ComputeWorld()) - before_turn;
+    CHECK(near(delta.x, 0.f) && near(delta.y, 0.f) && delta.z > 0.f);
+    for (int interrupt = 0; interrupt < 4; ++interrupt) {
+        auto f = moving;
+        if (interrupt == 0) f.navigation.interrupt();
+        if (interrupt == 1) f.step(idle, 1, false);
+        if (interrupt == 2) f.step(idle, 1, true, 0.11f);
+        if (interrupt == 3) f.navigation.toggle_fly(f.camera);
+        f.step(idle, 15);
+        CHECK(f.camera.target == moving.camera.target && f.camera.orientation == moving.camera.orientation);
+    }
 
     // COLMAP reverses screen X after a half turn around the optical axis.
     Fixture colmap;
@@ -177,5 +258,37 @@ int main() {
     CHECK(znear < depth - camera.radius && zfar > depth + camera.radius);
     camera.frame(1.f, false);
     CHECK(!camera.motion.flying() && near(camera.orbit.distance, fit));
+
+    // Reset View keeps Fly and its speed, but discards the old turn and glide.
+    for (bool inertia : {false, true}) {
+        viewer::Camera view;
+        view.frame(1.f, true);
+        CHECK(!view.motion.flying());
+        view.motion.toggle_fly(view.orbit);
+        auto step = [&](const viewer::Gesture &input) {
+            view.motion.update(view.orbit, input, 1.f / 60.f, inertia, view.fov);
+        };
+        step(zoom);
+        const float speed = view.motion.fly_speed();
+        auto moving_turn = orbit;
+        moving_turn.move = movement({hg::K_W}); // physical Z on AZERTY
+        step(moving_turn);
+        step(moving_turn);
+        CHECK(view.orbit.orientation != hg::Quaternion::Identity);
+        view.frame(1.f, true);
+        step(idle);
+        CHECK(view.motion.flying() && near(view.motion.fly_speed(), speed));
+        CHECK(view.orbit.orientation == hg::Quaternion::Identity && view.orbit.target == view.center);
+        auto forward = idle;
+        forward.move = movement({hg::K_W});
+        step(forward);
+        CHECK(view.orbit.target.z > view.center.z && near(view.orbit.target.x, view.center.x));
+        step(orbit);
+        step(orbit);
+        Fixture fresh;
+        fresh.navigation.toggle_fly(fresh.camera);
+        fresh.step(orbit, 2, inertia);
+        CHECK(view.orbit.orientation == fresh.camera.orientation);
+    }
     std::cout << "Saari reference trajectory, orbit and flight checks passed.\n";
 }

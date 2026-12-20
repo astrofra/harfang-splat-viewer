@@ -6,17 +6,21 @@
 namespace viewer {
 namespace {
 
+// Integrate the exponential approach to the requested velocity over the whole frame.
+hg::Vec3 follow_velocity(hg::Vec3 &velocity, const hg::Vec3 &requested, float dt, float response) {
+    const float blend = -std::expm1(-dt / response);
+    const auto motion = requested * dt + (velocity - requested) * (response * blend);
+    velocity += (requested - velocity) * blend;
+    return motion;
+}
+
 // Saari's orbit and pan use the same velocity filter in different spaces.
 hg::Vec3 integrate(hg::Vec3 &velocity, hg::Vec3 displacement, float dt, bool dragging, float limit, float cutoff) {
     if (dragging) {
-        constexpr float response = 0.06f;
         auto requested = displacement / dt;
         const float speed = hg::Len(requested);
         if (speed > limit) requested *= limit / speed;
-        const float blend = -std::expm1(-dt / response);
-        const auto motion = requested * dt + (velocity - requested) * (response * blend);
-        velocity += (requested - velocity) * blend;
-        return motion;
+        return follow_velocity(velocity, requested, dt, 0.06f);
     }
     if (hg::Len(velocity) < cutoff) {
         velocity = hg::Vec3::Zero;
@@ -39,6 +43,18 @@ hg::Vec3 rotation_vector(const hg::Quaternion &previous, const hg::Quaternion &c
 }
 
 } // namespace
+
+void Gesture::anchor_orbit() {
+    // Sample each delta around the press point, leaving room inside the
+    // arcball. Projecting both ends onto the rim would stall radial drags.
+    const float cx = width * 0.5f, cy = height * 0.5f;
+    const float ax = x - cx, ay = y - cy;
+    const float radius = 0.8f * std::min(cx, cy);
+    if (radius <= 0.f) return;
+    const float scale = radius / std::max(radius, std::sqrt(ax * ax + ay * ay));
+    x = cx + ax * scale + dx * 0.5f;
+    y = cy + ay * scale + dy * 0.5f;
+}
 
 hg::Vec3 fly_movement(const hg::KeyboardState &keyboard, bool flip_x) {
     // GLFW reports physical positions. The same four keys read ZQSD on AZERTY.
@@ -67,21 +83,35 @@ void Navigation::reset() {
     fly_mode = false;
 }
 
-void Navigation::toggle_fly(const hg::TrackballController &camera) {
+void Navigation::align_view(const hg::TrackballController &camera) {
     interrupt();
-    fly_mode = !fly_mode;
     // Each capture can have its own up axis, including rolled COLMAP views.
     heading = camera.orientation;
     pitch = 0.f;
+}
+
+void Navigation::toggle_fly(const hg::TrackballController &camera) {
+    align_view(camera);
+    fly_mode = !fly_mode;
     speed = 1.f;
 }
 
-void Navigation::fly(hg::TrackballController &camera, const Gesture &input, float dt, bool look) {
-    if (look && (input.dx != 0.f || input.dy != 0.f)) {
-        const float sensitivity = hg::Pi / input.height;
+void Navigation::fly(hg::TrackballController &camera, const Gesture &input, float dt, bool look, bool inertia) {
+    const bool smooth = inertia && dt > 0.f && dt <= 0.1f;
+    if (!smooth) stop();
+
+    // Grabbing the view again stops a previous turn without interrupting flight.
+    if (input.orbit && !look) angular = hg::Vec3::Zero;
+    auto turn = look ? hg::Vec3(input.dx, input.dy, 0.f) * (hg::Pi / input.height) : hg::Vec3::Zero;
+    if (smooth) {
+        turn = follow_velocity(angular, turn / dt, dt, 0.06f);
+        if (hg::Len(angular) < 0.0001f) angular = hg::Vec3::Zero;
+    }
+    if (turn.x != 0.f || turn.y != 0.f) {
         const float limit = hg::Pi * 0.495f;
-        pitch = std::max(-limit, std::min(pitch + input.dy * sensitivity, limit));
-        heading = hg::Normalize(heading * hg::QuaternionFromAxisAngle(input.dx * sensitivity, hg::Vec3::Up));
+        pitch = std::max(-limit, std::min(pitch + turn.y, limit));
+        if (std::abs(pitch) == limit) angular.y = 0.f;
+        heading = hg::Normalize(heading * hg::QuaternionFromAxisAngle(turn.x, hg::Vec3::Up));
         const auto rotation = hg::Normalize(heading * hg::QuaternionFromAxisAngle(pitch, hg::Vec3::Right));
         // Move the orbit pivot with the look direction so the eye stays fixed.
         camera.target += (hg::Rotate(rotation, hg::Vec3::Front) -
@@ -90,8 +120,17 @@ void Navigation::fly(hg::TrackballController &camera, const Gesture &input, floa
     }
     if (input.wheel != 0.f)
         speed = std::max(1.f / 64.f, std::min(speed * std::exp2(input.wheel * 0.25f), 16.f));
-    if (dt > 0.f)
-        camera.target += hg::Rotate(camera.orientation, input.move) * (camera.distance * 0.5f * speed * std::min(dt, 0.1f));
+    if (!(dt > 0.f)) return;
+
+    // World-space momentum keeps a glide on course while the user looks around.
+    const float scale = camera.distance * 0.5f * speed;
+    const auto requested = hg::Rotate(camera.orientation, input.move) * scale;
+    if (smooth) {
+        camera.target += follow_velocity(linear, requested, dt, 0.12f);
+        if (hg::Len(linear) < scale * 0.0001f) linear = hg::Vec3::Zero;
+    } else {
+        camera.target += requested * std::min(dt, 0.1f);
+    }
 }
 
 void Navigation::dolly(hg::TrackballController &camera, float previous, float wheel, float dt) {
@@ -131,7 +170,7 @@ void Navigation::update(hg::TrackballController &camera, const Gesture &input, f
     was_orbiting = input.orbit;
     was_panning = input.pan;
     if (fly_mode) {
-        fly(camera, input, dt, !fresh && input.orbit);
+        fly(camera, input, dt, !fresh && input.orbit, inertia);
         return;
     }
     const auto orientation = camera.orientation;

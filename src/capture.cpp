@@ -10,10 +10,14 @@
 namespace viewer {
 
 void Camera::frame(float aspect, bool reset_orientation) {
-    motion.reset();
     if (reset_orientation) {
         fov = vertical_fov;
         colmap_view = false;
+        orbit.orientation = hg::Quaternion::Identity;
+        // Reset View restores the pose without changing the selected controls.
+        motion.align_view(orbit);
+    } else {
+        motion.reset(); // Frame All returns to orbit around the capture.
     }
     // Fit the bounding sphere against the smaller of the horizontal and vertical FOVs.
     const float half_angle = std::atan(std::tan(fov * 0.5f) * std::min(aspect, 1.f));
@@ -21,8 +25,6 @@ void Camera::frame(float aspect, bool reset_orientation) {
     orbit.distance = 1.04f * radius / std::sin(half_angle);
     orbit.min_distance = radius * 0.01f;
     orbit.max_distance = std::max(radius * 100.f, orbit.distance * 2.f);
-    if (reset_orientation)
-        orbit.orientation = hg::Quaternion::Identity;
 }
 
 hg::ViewState Camera::view(float aspect) const {
