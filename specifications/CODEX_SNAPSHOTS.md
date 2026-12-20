@@ -1,13 +1,13 @@
 # Inspecting Gaussian splats with Codex
 
-The [render job reference](RENDER_JOBS.md) describes the viewer's JSON interface. On macOS, the development executable is `dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer`. Run `./rebuild.sh` if it needs rebuilding. The viewer consumes the installed HARFANG SDK.
+The [render job reference](RENDER_JOBS.md) describes the viewer's JSON interface. On macOS, the development executable is `dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench`. Run `./rebuild.sh` if it needs rebuilding. The viewer consumes the installed HARFANG SDK.
 
 For a quick inspection from this repository, create a unique workspace and pipe a job to the executable.
 
 ```sh
 mkdir -p out
 work="$(mktemp -d "$PWD/out/inspect.XXXXXX")"
-viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --render - <<JSON
 {"input":"@houseplant","output_dir":"$work/images","width":960,"height":720,
  "shots":[{"name":"front"},{"name":"side","camera":{"yaw":80,"pitch":12}},

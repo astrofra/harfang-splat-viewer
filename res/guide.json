@@ -1,9 +1,9 @@
 {
-  "title": "HARFANG Splat Viewer",
+  "title": "Splat Workbench",
   "overview": {
     "section": "Overview",
     "title": "How many splats do you need?",
-    "intro": "Use HARFANG Splat Viewer to see how far you can reduce a Gaussian splat capture before fine details disappear. Set `Max splats`, click `Optimize` and press `C` to compare both versions from the same viewpoint.",
+    "intro": "In Splat Workbench, set `Max splats`, click `Optimize` and press `C` to compare both versions. Press `V` to fly, drag to look around and move with ZQSD, WASD or the arrow keys.",
     "views": [
       {
         "mode": "color",
@@ -117,7 +117,7 @@
         },
         {
           "label": "Windows, macOS and Python",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#first-run",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#first-run",
           "width": 150
         },
         {
@@ -154,7 +154,7 @@
         },
         {
           "label": "Matching and camera settings",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#raw-images",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#raw-images",
           "width": 175
         }
       ]
@@ -198,7 +198,7 @@
       "links": [
         {
           "label": "Training and processing",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#training-and-processing",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#training-and-processing",
           "width": 128
         },
         {
@@ -254,7 +254,7 @@
         },
         {
           "label": "Sphere settings",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#compare-a-spherical-background",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#compare-a-spherical-background",
           "width": 110
         }
       ]
@@ -287,7 +287,7 @@
         },
         {
           "label": "Quality metrics",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#quality-and-decisions",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#quality-and-decisions",
           "width": 92
         },
         {
@@ -347,12 +347,12 @@
       "links": [
         {
           "label": "Progress and exit codes",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#supervision-and-exit-codes",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#supervision-and-exit-codes",
           "width": 128
         },
         {
           "label": "Agent guide",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#training-jobs",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#training-jobs",
           "width": 116
         }
       ]

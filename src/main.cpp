@@ -32,7 +32,7 @@
 namespace {
 
 using namespace viewer;
-const char title[] = "HARFANG Splat Viewer";
+const char title[] = "Splat Workbench";
 
 struct Options {
     std::string file, screenshot, colmap_project;
@@ -43,7 +43,7 @@ void startup_error(const std::string &message, bool smoke) {
     std::cerr << message << '\n';
 #ifdef _WIN32
     // Explorer launches the GUI without a console. Automated tests must never block on a dialog.
-    if (!smoke) MessageBoxW(nullptr, hg::utf8_to_wchar(message).c_str(), L"HARFANG Splat Viewer", MB_OK | MB_ICONERROR);
+    if (!smoke) MessageBoxW(nullptr, hg::utf8_to_wchar(message).c_str(), L"Splat Workbench", MB_OK | MB_ICONERROR);
 #else
     (void)smoke;
 #endif
@@ -98,17 +98,24 @@ void on_drop(const hg::Window *, int count, const char **files) {
     if (count > 0) dropped_file = files[0];
 }
 
-void navigate(Camera &camera, const hg::iRect &rect, bool active, float seconds, bool inertia) {
+void navigate(Camera &camera, const hg::iRect &rect, const hg::KeyboardState &keys, bool active, float seconds, bool inertia) {
     const auto &io = ImGui::GetIO();
     const float x = io.MousePos.x - rect.sx, y = io.MousePos.y - rect.sy;
     const float w = float(hg::GetWidth(rect)), h = float(hg::GetHeight(rect));
     if (!active || io.WantCaptureMouse || x < 0 || y < 0 || x >= w || y >= h) {
-        camera.motion.reset();
+        camera.motion.interrupt();
         return;
     }
-    camera.motion.update(camera.orbit, {camera.colmap_view ? w - x : x, y,
+    Gesture input{camera.colmap_view ? w - x : x, y,
         camera.colmap_view ? -io.MouseDelta.x : io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h,
-        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]}, seconds, inertia, camera.fov);
+        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]};
+    if (camera.motion.flying()) {
+        input.orbit = io.MouseDown[0] || io.MouseDown[1];
+        input.pan = false;
+        if (!io.WantCaptureKeyboard && !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper)
+            input.move = fly_movement(keys, camera.colmap_view);
+    }
+    camera.motion.update(camera.orbit, input, seconds, inertia, camera.fov);
 }
 
 std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
@@ -158,7 +165,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         int w, h, client_w, client_h;
         if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
             !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
-            if (doc.original) doc.original->camera.motion.reset();
+            if (doc.original) doc.original->camera.motion.interrupt();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -208,12 +215,15 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         auto action = ui.draw(doc, context);
         const bool focused = hg::WindowHasFocus(window);
         const auto &io = ImGui::GetIO();
-        if (focused && !io.WantCaptureKeyboard) {
+        const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
+        if (focused && !popup && !io.WantCaptureKeyboard && !io.WantTextInput) {
             if (!doc.busy() && (io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
             if (doc.optimized && !doc.training() && !io.KeyCtrl && !io.KeySuper && keyboard.Pressed(hg::K_C)) doc.show_result = !doc.show_result;
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
             if (keyboard.Pressed(hg::K_R)) action = Action::reset;
-            if (keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
+            if (!io.KeyCtrl && !io.KeyAlt && !io.KeySuper && keyboard.Pressed(hg::K_V)) action = Action::toggle_fly;
+            if (keyboard.Pressed(hg::K_I) && (!doc.original || !doc.original->camera.motion.flying()))
+                ui.inertia = !ui.inertia;
         }
         if (action == Action::open) {
             std::string path;
@@ -274,14 +284,17 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             if (loaded && doc.has_training_view) doc.training_view();
             else if (loaded || action == Action::reset || action == Action::frame)
                 camera.frame(aspect, action != Action::frame);
+            else if (action == Action::toggle_fly) camera.motion.toggle_fly(camera.orbit);
             if (options.smoke) {
-                const bool drag = frames == 6 || frames == 7;
+                if (frames == 13) camera.motion.toggle_fly(camera.orbit);
+                const bool drag = frames == 6 || frames == 7 || frames >= 13;
                 camera.motion.update(camera.orbit, {320, 180, 35, 18, frames == 9 ? 1.f : 0.f,
-                    640, 360, drag, false}, 1.f / 60.f, ui.inertia, vertical_fov);
+                    640, 360, drag, false, frames >= 13 ? hg::Vec3::Front : hg::Vec3::Zero},
+                    1.f / 60.f, ui.inertia, vertical_fov);
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
             } else {
-                navigate(camera, rect, focused && action == Action::none && !loaded && doc.error.empty(),
+                navigate(camera, rect, keyboard.GetState(), focused && !popup && action == Action::none && !loaded && doc.error.empty(),
                     hg::time_to_sec_f(elapsed), ui.inertia);
             }
 
@@ -309,7 +322,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 }
             }
         } else {
-            if (doc.original) doc.original->camera.motion.reset();
+            if (doc.original) doc.original->camera.motion.interrupt();
             hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
             bgfx::touch(next++);
         }
@@ -376,10 +389,10 @@ int launch(const std::vector<std::string> &args) {
         else if (arg == "--colmap-view" && i + 1 < args.size()) options.colmap_project = args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
-            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
-                         "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n"
-                         "       harfang-splat-viewer --train job.json | --train - | --train-json JSON | --train-example | --train-schema\n"
-                         "       harfang-splat-viewer --check-bundled-trainer\n";
+            std::cerr << "Usage: splat-workbench [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
+                         "       splat-workbench --render job.json | --render - | --render-json JSON | --render-example\n"
+                         "       splat-workbench --train job.json | --train - | --train-json JSON | --train-example | --train-schema\n"
+                         "       splat-workbench --check-bundled-trainer\n";
             return arg == "--help" ? 0 : 2;
         }
     }

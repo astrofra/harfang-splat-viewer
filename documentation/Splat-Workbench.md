@@ -1,6 +1,6 @@
-# HARFANG Splat Viewer for AI agents
+# Splat Workbench for AI agents
 
-Viewer 0.4.0 · Render format 1 · Training format 1 · [Illustrated guide](https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.pdf)
+Splat Workbench 0.4.0 · Render format 1 · Training format 1 · [Illustrated guide](https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.pdf)
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
@@ -27,7 +27,7 @@ Run from the viewer repository root. For a standalone macOS install, set `viewer
 The following job works as written with the bundled sample. **For a user capture, replace `@houseplant` with its absolute path** and serialize the job with a JSON library. Leave `camera` and `clip` unset for the first view so the viewer fits the capture.
 
 ```sh
-viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 mkdir -p out
 work="$(mktemp -d "$PWD/out/inspect.XXXXXX")"
 cat > "$work/job.json" <<'JSON'
@@ -149,7 +149,7 @@ For a read-only check, save the following as `job.json` beside a calibrated proj
 On Windows, run from the directory containing the installed viewer. Pipe stdout to a consumer so PowerShell waits for the GUI executable. Keep stderr separate.
 
 ```powershell
-$viewer = ".\harfang-splat-viewer.exe"
+$viewer = ".\splat-workbench.exe"
 & $viewer --train-example | Out-String
 & $viewer --train-schema | Out-String | ConvertFrom-Json
 $report = & $viewer --train C:\data\job.json 2> progress.log | Out-String | ConvertFrom-Json
@@ -160,7 +160,7 @@ $report.trainer
 On macOS, run from the folder containing the app bundle and your job file, or set both paths explicitly.
 
 ```sh
-viewer="$PWD/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --train-example
 "$viewer" --train-schema
 "$viewer" --train job.json > result.json 2> progress.log

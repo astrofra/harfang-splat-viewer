@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(harfang_splat_viewer VERSION 0.4.0 LANGUAGES CXX)
+project(splat_workbench VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,9 +34,9 @@ set(harfang_DIR "${HG_CPPSDK_PATH}/cmake")
 find_package(harfang CONFIG REQUIRED COMPONENTS cppsdk PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
 message(STATUS "HARFANG ${HG_VERSION} (${HG_GRAPHIC_API}) from ${harfang_DIR}")
 
-set(viewer harfang-splat-viewer)
+set(viewer splat-workbench)
 set(output_dir "${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>")
-set(app_name "HARFANG Splat Viewer")
+set(app_name "Splat Workbench")
 if(APPLE AND HG_GRAPHIC_API STREQUAL "MTL")
     set(asset_platform osx)
     set(asset_dir "${output_dir}/${app_name}.app/Contents/Resources/assets_compiled")
@@ -79,7 +79,7 @@ set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_di
 add_dependencies(${viewer} viewer_assets viewer_reducer)
 set(training_files
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/sfm.py"
-    "${CMAKE_CURRENT_SOURCE_DIR}/documentation/HARFANG-Splat-Viewer.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/documentation/Splat-Workbench.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train.schema.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-images.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-project.json")
@@ -99,8 +99,8 @@ if(VIEWER_BUNDLE_OPENSPLAT)
 endif()
 
 if(APPLE)
-    set(icon "${CMAKE_CURRENT_BINARY_DIR}/harfang-splat-viewer.icns")
-    set(artwork "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/harfang-splat-viewer-v4-1024.png")
+    set(icon "${CMAKE_CURRENT_BINARY_DIR}/splat-workbench.icns")
+    set(artwork "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/splat-workbench-v4-1024.png")
     add_custom_command(OUTPUT "${icon}"
         COMMAND "${CMAKE_COMMAND}" "-Dsource=${artwork}" "-Doutput=${icon}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeMacIcon.cmake"
@@ -111,7 +111,7 @@ if(APPLE)
     set_target_properties(${viewer} PROPERTIES
         OUTPUT_NAME "${app_name}"
         MACOSX_BUNDLE_BUNDLE_NAME "${app_name}"
-        MACOSX_BUNDLE_ICON_FILE "harfang-splat-viewer.icns"
+        MACOSX_BUNDLE_ICON_FILE "splat-workbench.icns"
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.astrofra.harfang-splat-viewer"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
@@ -124,7 +124,7 @@ else()
     target_sources(${viewer} PRIVATE packaging/windows/viewer.rc)
     target_include_directories(${viewer} PRIVATE packaging/icon)
     set_property(SOURCE packaging/windows/viewer.rc PROPERTY OBJECT_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/harfang-splat-viewer.ico")
+        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/splat-workbench.ico")
     set_target_properties(${viewer} PROPERTIES WIN32_EXECUTABLE TRUE)
     target_link_libraries(${viewer} PRIVATE shell32 user32)
     if(MSVC)

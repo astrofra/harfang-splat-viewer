@@ -222,7 +222,7 @@ function buildViewerGuide(res, staging, book) {
         for (var j = 0; j < frames.length; ++j) {
             if (frames[j].overflows) throw Error("Overset text on page " + frames[j].parentPage.name + ": " + frames[j].name);
         }
-        preset = app.pdfExportPresets.add({name: "Splat Viewer " + new Date().getTime()});
+        preset = app.pdfExportPresets.add({name: book.title + " " + new Date().getTime()});
         preset.properties = {
             acrobatCompatibility: AcrobatCompatibility.ACROBAT_7,
             pdfColorSpace: PDFColorSpace.UNCHANGED_COLOR_SPACE, subsetFontsBelow: 100,

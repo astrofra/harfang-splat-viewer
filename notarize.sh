@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-name="HARFANG Splat Viewer"
+name="Splat Workbench"
 bundle="$name.app"
 dist="$root/dist"
 jobs="$root/build/notarization"
@@ -83,7 +83,7 @@ case "$arch" in
     "arm64 x86_64"|"x86_64 arm64") arch=universal ;;
     *) die "Unexpected architecture: $arch" ;;
 esac
-stem="harfang-splat-viewer-$version-macos-$arch"
+stem="splat-workbench-$version-macos-$arch"
 zip="$stem.zip"
 echo "Preparing $stem in $work"
 

@@ -45,6 +45,16 @@ void hint(const char *text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+std::string fly_keys() {
+    std::string keys;
+    for (auto key : {hg::K_W, hg::K_A, hg::K_S, hg::K_D}) {
+        const char *name = hg::GetKeyName(key);
+        if (!name || !*name) return "WASD / ZQSD";
+        keys += name;
+    }
+    return hg::toupper(keys);
+}
+
 bool button(const char *label, bool primary, float width = 0) {
     if (primary) {
         ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 107, 171, 255));
@@ -204,9 +214,18 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
         field("GPU buffers", value);
     }
     if (!ImGui::CollapsingHeader("Camera controls")) return;
-    field("Orbit", "Left drag");
-    field("Pan", "Middle / right drag");
-    field("Zoom", "Scroll");
+    field("Toggle Fly", "V");
+    if (capture.camera.motion.flying()) {
+        field("Move", fly_keys() + " or arrows");
+        field("Look", "Left / right drag");
+        field("Up / down", "Space / X");
+        field("Speed", "Scroll");
+        field("Fly faster", "Hold Shift");
+    } else {
+        field("Orbit", "Left drag");
+        field("Pan", "Middle / right drag");
+        field("Zoom", "Scroll");
+    }
     field("Frame all", "F");
     field("Reset view", "R");
 }
@@ -461,6 +480,7 @@ void Interface::set_scale(float scale) {
 
 Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &context) {
     const auto *capture = doc.original.get();
+    const bool fly = capture && capture->camera.motion.flying();
     auto &error = doc.error;
     bool export_requested = false;
     Action action = Action::none;
@@ -496,13 +516,14 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             if (ImGui::MenuItem("Frame All", "F", false, capture != nullptr)) action = Action::frame;
             if (ImGui::MenuItem("Reset View", "R", false, capture != nullptr)) action = Action::reset;
             if (ImGui::MenuItem("First training camera", nullptr, false, doc.has_training_view)) doc.training_view();
-            ImGui::MenuItem("Inertia", "I", &inertia);
+            if (ImGui::MenuItem("Fly", "V", fly, capture != nullptr)) action = Action::toggle_fly;
+            ImGui::MenuItem("Inertia", "I", &inertia, !fly);
             ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr && !doc.training());
             ImGui::MenuItem("Inspector", nullptr, &inspector);
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Help")) {
-            about = ImGui::MenuItem("About HARFANG Splat Viewer");
+            about = ImGui::MenuItem("About Splat Workbench");
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();
@@ -533,8 +554,19 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         }
         if (space >= 590) {
             ImGui::SameLine();
+            if (button("Fly", fly, 54 * dpi)) action = Action::toggle_fly;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip(
+                "Toggle Fly (V)\n%s or arrows to move, drag to look.\nSpace / X to rise or descend. Scroll for speed, hold Shift to boost.",
+                fly_keys().c_str());
+        }
+        if (space >= 670 && !fly) {
+            ImGui::SameLine();
             ImGui::Checkbox("Inertia", &inertia);
             hint("Smooth orbit, pan and zoom. Press I to toggle.");
+        } else if (space >= 670 && fly) {
+            ImGui::SameLine();
+            ImGui::TextColored(accent, "%.2gx", capture->camera.motion.fly_speed());
+            hint("Scroll in the viewport to adjust flight speed.");
         }
     }
     if (side > 0) {
@@ -572,7 +604,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::End();
     }
     panel("##Status", 0, size.y - status, size.x, status);
-    ImGui::TextColored(accent, "Forward");
+    ImGui::TextColored(accent, "%s", fly ? "Fly (V)" : "Forward");
     ImGui::SameLine();
     ImGui::TextDisabled("/  %s", bgfx::getRendererName(bgfx::getRendererType()));
     if (capture && size.x > 560 * dpi) {
@@ -583,6 +615,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::SameLine(350 * dpi);
         ImGui::PushClipRect({350 * dpi, size.y - status}, {size.x - 170 * dpi, size.y}, true);
         if (!doc.notice.empty()) ImGui::TextUnformatted(doc.notice.c_str());
+        else if (fly) ImGui::TextDisabled("%s or arrows   /   Drag to look   /   Space up   /   X down", fly_keys().c_str());
         else ImGui::TextDisabled("%s   %s splats", doc.show_result ? "Optimized" : "Original",
             format_count(doc.selected()->count).c_str());
         ImGui::PopClipRect();
@@ -623,7 +656,8 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
     if (!error.empty() && doc.recovery_file().empty() && !ImGui::IsPopupOpen("Operation failed"))
         ImGui::OpenPopup("Operation failed");
     if (ImGui::BeginPopupModal("About", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("HARFANG Splat Viewer");
+        ImGui::TextUnformatted("Splat Workbench");
+        ImGui::TextDisabled("Powered by HARFANG 3D");
         ImGui::TextDisabled("Houseplant by Marcel Padilla (CC BY 4.0)");
         ImGui::TextDisabled("Roboto by Google (Apache 2.0)");
         ImGui::TextDisabled("GaussSimplify - HARFANG fork (GPL-3.0-or-later)");

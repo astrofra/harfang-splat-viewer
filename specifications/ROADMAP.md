@@ -1,4 +1,4 @@
-# HARFANG Splat Viewer — Development roadmap
+# Splat Workbench — Development roadmap
 
 **Version 1.0** lets users open a 3D Gaussian splat capture, inspect it in real time, reduce its size, compare the result with the original, and export either version. The viewer works with one document in a single window. Users can open a file without creating a HARFANG project.
 
@@ -71,7 +71,7 @@ Keep all project documentation in English. Use English for application labels, t
 ```
 
 - **Studio styling** — Use a graphite background (`#1D2024`), dark fields (`#2B2F35`), light text (`#E8EBEF`), blue accents (`#19A3F4`), nearly square corners, and thin dividers. Recalculate sizes from logical dimensions when display density changes. Use the Dear ImGui version bundled with the SDK.
-- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `C` to compare versions, `I` to toggle inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
+- **Navigation** — Drag with the left mouse button to orbit, drag with the middle or right button to pan, and scroll to zoom. Press `V` to [fly through the capture](GUIDE.md#fly-through-a-capture) with ZQSD, WASD or the arrow keys. Press `C` to compare versions, `I` to toggle orbit inertia, `F` to frame the capture, `R` to reset the view, and `Ctrl/Cmd+O` to open a file. Suspend 3D controls while ImGui captures input.
 - **Application states** — Show **Open Gaussian Splat…** when no file is open. During processing, display the current step, elapsed time, and **Cancel**. If the user changes settings, keep the values that produced the last result visible. Label any point-cloud preview **Points (debug)**.
 - **Comparison** — Keep framing, field of view, background, orientation, and render settings identical. Display one version at a time. Report source file size, actual export size, and estimated GPU memory separately. A smaller file does not guarantee a higher frame rate.
 
@@ -118,7 +118,7 @@ Write a temporary file next to the destination and reopen it with the correspond
 
 ### M6 · Build the Windows installer with Inno Setup
 
-Add a Windows-only `installer` target to the viewer’s CMake project. It should produce a single offline installer named `Harfang-Splat-Viewer-<version>-win64-Setup.exe` from a clean Release install. The [Windows packaging steps](INTEGRATION_SDK.md#windows-x64-installer) specify the files to include and how to invoke the compiler.
+Add a Windows-only `installer` target to the viewer’s CMake project. It should produce a single offline installer named `Splat-Workbench-<version>-win64-Setup.exe` from a clean Release install. The [Windows packaging steps](INTEGRATION_SDK.md#windows-x64-installer) specify the files to include and how to invoke the compiler.
 
 Use an English setup wizard with a Start menu shortcut and an optional desktop shortcut. Preserve existing file associations. Keep settings, caches, captures, and exports outside the installation directory so upgrades and removal leave user data intact.
 

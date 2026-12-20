@@ -1,5 +1,6 @@
 #include "capture.h"
 
+#include <foundation/projection.h>
 #include <cmath>
 #include <iostream>
 
@@ -10,6 +11,12 @@
 namespace {
 
 bool near(float a, float b) { return std::abs(a - b) < 0.00002f; }
+
+hg::Vec3 movement(std::initializer_list<hg::Key> keys, bool flip_x = false) {
+    hg::KeyboardState state{};
+    for (auto key : keys) state.key.set(key);
+    return viewer::fly_movement(state, flip_x);
+}
 
 const viewer::Gesture idle{420, 310, 0, 0, 0, 800, 600, false, false};
 const viewer::Gesture orbit{420, 310, 10, -4, 0, 800, 600, true, false};
@@ -70,7 +77,7 @@ int main() {
             f.step(idle);
             f.step(gesture, 3);
             const auto pose = f.camera;
-            if (interrupt == 0) f.navigation.reset(); // focus or UI capture
+            if (interrupt == 0) f.navigation.interrupt(); // focus or UI capture
             if (interrupt == 1) f.step(idle, 1, false);
             if (interrupt == 2) f.step(idle, 1, true, 0.11f);
             f.step(idle, 10);
@@ -109,5 +116,66 @@ int main() {
     camera.motion.update(camera.orbit, idle, 0.02f, true, viewer::vertical_fov);
     camera.motion.update(camera.orbit, idle, 0.02f, true, viewer::vertical_fov);
     CHECK(near(camera.orbit.distance, fit));
-    std::cout << "Saari reference trajectory and navigation checks passed.\n";
+    CHECK(movement({hg::K_W}) == hg::Vec3::Front && movement({hg::K_Up}) == hg::Vec3::Front);
+    CHECK(movement({hg::K_S}) == hg::Vec3::Back && movement({hg::K_Down}) == hg::Vec3::Back);
+    CHECK(movement({hg::K_A}) == hg::Vec3::Left && movement({hg::K_Left}) == hg::Vec3::Left);
+    CHECK(movement({hg::K_D}) == hg::Vec3::Right && movement({hg::K_Right}) == hg::Vec3::Right);
+    CHECK(movement({hg::K_Space}) == hg::Vec3::Up && movement({hg::K_X}) == hg::Vec3::Down);
+    CHECK(movement({hg::K_W, hg::K_Up, hg::K_Down, hg::K_A, hg::K_Right}) == hg::Vec3::Zero);
+    CHECK(near(hg::Len(movement({hg::K_W, hg::K_Right, hg::K_Space})), 1.f));
+    CHECK(near(hg::Len(movement({hg::K_Up, hg::K_LShift})), 4.f));
+
+    // Switching from a coasting orbit keeps the eye fixed and cancels all momentum.
+    Fixture flight;
+    flight.step(orbit, 4);
+    const auto eye = hg::GetT(flight.camera.ComputeWorld());
+    const auto initial = flight.camera.orientation;
+    flight.navigation.toggle_fly(flight.camera);
+    flight.step(idle, 3);
+    CHECK(flight.navigation.flying() && flight.camera.orientation == initial);
+    flight.step(orbit); // discard the first drag delta
+    CHECK(flight.camera.orientation == initial);
+    flight.step(orbit, 5);
+    const auto world = flight.camera.ComputeWorld();
+    CHECK(near(hg::Len(hg::GetT(world) - eye), 0.f));
+    CHECK(hg::Dot(hg::GetZ(world), hg::Rotate(initial, hg::Vec3::Right)) > 0.f);
+    CHECK(hg::Dot(hg::GetZ(world), hg::Rotate(initial, hg::Vec3::Up)) > 0.f);
+    flight.step(zoom, 2);
+    CHECK(near(flight.navigation.fly_speed(), 2.f) && near(flight.camera.distance, 3.f));
+    auto travel = idle;
+    travel.move = movement({hg::K_W});
+    auto faster = flight;
+    flight.step(travel, 30, true, 1.f / 30.f);
+    faster.step(travel, 120, false, 1.f / 120.f);
+    CHECK(near(hg::Len(flight.camera.target - faster.camera.target), 0.f));
+    CHECK(near(hg::Len(hg::GetT(flight.camera.ComputeWorld()) - eye - hg::GetZ(world) * 3.f), 0.f));
+    const auto end = flight.camera;
+    flight.navigation.interrupt();
+    flight.step(orbit);
+    CHECK(flight.navigation.flying() && flight.camera.orientation == end.orientation);
+    flight.step(idle, 10);
+    CHECK(flight.camera.target == end.target);
+    flight.navigation.toggle_fly(flight.camera);
+    flight.step(idle, 10);
+    CHECK(!flight.navigation.flying() && flight.camera.target == end.target && flight.camera.orientation == end.orientation);
+
+    // COLMAP reverses screen X after a half turn around the optical axis.
+    Fixture colmap;
+    colmap.camera.orientation = hg::Quaternion(0, 0, 1, 0);
+    colmap.navigation.toggle_fly(colmap.camera);
+    travel.move = movement({hg::K_D}, true);
+    colmap.step(travel, 1, true, 5.f);
+    CHECK(near(colmap.camera.target.x, 0.15f)); // capped at 100 ms
+
+    // The clipping range must follow the eye even far beyond the original orbit distance.
+    camera.motion.toggle_fly(camera.orbit);
+    travel.move = movement({hg::K_Down, hg::K_RShift});
+    for (int i = 0; i < 30; ++i) camera.motion.update(camera.orbit, travel, 0.1f, true, camera.fov);
+    float znear, zfar;
+    hg::ExtractZRangeFromPerspectiveProjectionMatrix(camera.view(1.f).proj, znear, zfar);
+    const auto depth = -hg::GetT(camera.orbit.ComputeWorld()).z;
+    CHECK(znear < depth - camera.radius && zfar > depth + camera.radius);
+    camera.frame(1.f, false);
+    CHECK(!camera.motion.flying() && near(camera.orbit.distance, fit));
+    std::cout << "Saari reference trajectory, orbit and flight checks passed.\n";
 }

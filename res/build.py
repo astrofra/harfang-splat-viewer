@@ -13,7 +13,7 @@ RES = Path(__file__).resolve().parent
 ROOT = RES.parent
 IMAGES = RES / "images"
 SCRIPT = RES / "guide.jsx"
-STEM = "HARFANG-Splat-Viewer"
+STEM = "Splat-Workbench"
 WORK = ROOT / "build/tmp/pdfs"
 RUN = """on run argv
     set jsx to POSIX file (item 1 of argv) as alias
@@ -144,7 +144,7 @@ def compile_script(content):
             scores = json.loads((IMAGES / "quality.json").read_text(encoding="utf-8"))
             page["result"] = page["result"].format(**scores)
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    content["version"] = re.search(r"project\(harfang_splat_viewer\s+VERSION\s+([\d.]+)", cmake)[1]
+    content["version"] = re.search(r"project\(splat_workbench\s+VERSION\s+([\d.]+)", cmake)[1]
     content["stem"] = STEM
     data = json.dumps(content, ensure_ascii=True, indent=2)
     source = ('#target "indesign"\n'
@@ -153,7 +153,7 @@ def compile_script(content):
               'buildViewerGuide(File($.fileName).parent, '
               'typeof arguments !== "undefined" && arguments.length ? arguments[0] : null, '
               + data + ');\n')
-    SCRIPT.write_text(source, encoding="utf-8")
+    SCRIPT.write_bytes(source.encode("utf-8"))
     print(SCRIPT, flush=True)
 
 

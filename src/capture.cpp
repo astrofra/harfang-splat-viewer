@@ -26,9 +26,11 @@ void Camera::frame(float aspect, bool reset_orientation) {
 }
 
 hg::ViewState Camera::view(float aspect) const {
-    auto state = hg::ComputePerspectiveViewState(orbit.ComputeWorld(), fov,
-        std::max(radius * 0.0005f, orbit.distance - 2.f * radius),
-        orbit.distance + 4.f * radius, {aspect, 1.f});
+    const auto world = orbit.ComputeWorld();
+    // After flying, the orbit pivot may be far from the capture.
+    const float depth = std::max(0.f, hg::Dot(center - hg::GetT(world), hg::GetZ(world)));
+    auto state = hg::ComputePerspectiveViewState(world, fov,
+        std::max(radius * 0.0005f, depth - 2.f * radius), depth + 4.f * radius, {aspect, 1.f});
     // COLMAP has +Y down. Keep the view transform rigid and reverse the screen X axis
     // after the 180-degree roll used to put the image upright.
     if (colmap_view) state.proj.m[0][0] *= -1.f;

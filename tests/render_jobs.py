@@ -135,7 +135,7 @@ def video(cwd):
         failures.append("/usr/bin/false")
     for program in failures:
         run(cwd, "--render", "-", data=data, code=1, VIEWER_FFMPEG=program)
-        assert not (cwd / job["output_dir"]).exists() and not list(cwd.glob(".harfang-splat-*"))
+        assert not (cwd / job["output_dir"]).exists() and not list(cwd.glob(".splat-workbench-*"))
     ffmpeg, probe = shutil.which("ffmpeg"), shutil.which("ffprobe")
     if not ffmpeg or not probe or "libx264 " not in subprocess.check_output(
             [ffmpeg, "-hide_banner", "-encoders"], text=True):

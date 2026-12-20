@@ -1,14 +1,16 @@
-# HARFANG Splat Viewer
+# Splat Workbench
 
-[View and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
+Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
 
-![HARFANG Splat Viewer showing the optimized Houseplant model and the reduction settings](specifications/screenshots/houseplant-reduced.png)
+![Splat Workbench showing the optimized Houseplant model and the reduction settings](specifications/screenshots/houseplant-reduced.png)
 
 *[Houseplant by Marcel Padilla](assets/NOTICE.txt), reduced from 113,648 to 50,000 splats.*
 
+Press **V** to [fly through a capture](specifications/GUIDE.md#fly-through-a-capture). Drag to look around and move with **ZQSD** on AZERTY, **WASD** on QWERTY or the arrow keys. Press **V** again to orbit from the same viewpoint.
+
 **File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Full builds include OpenSplat with [Metal on Apple Silicon](specifications/GUIDE.md#full-build-on-apple-silicon) or [CUDA on Windows](specifications/WINDOWS.md#full-windows-build-with-cuda). The viewer stays responsive during training.
 
-The [training CLI for AI agents](documentation/HARFANG-Splat-Viewer.md#training-jobs) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
+The [training CLI for AI agents](documentation/Splat-Workbench.md#training-jobs) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
 
 ## Dependencies
 

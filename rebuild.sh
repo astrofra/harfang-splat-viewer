@@ -3,7 +3,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-app="HARFANG Splat Viewer.app"
+app="Splat Workbench.app"
 gpu="${VIEWER_GPU_TESTS:-ON}"
 full=OFF
 

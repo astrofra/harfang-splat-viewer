@@ -11,7 +11,7 @@ The `windows-x64-full` preset adds training to the application. Start with the t
 ```powershell
 cmake --workflow --preset windows-x64-full
 cmake --install build/windows-x64-full --config Release --component viewer
-& ".\dist\windows-x64-full\harfang-splat-viewer.exe"
+& ".\dist\windows-x64-full\splat-workbench.exe"
 ```
 
 The first configure downloads the LibTorch 2.10.0 cu130 and OpenCV 4.11.0 archives (about 2 GB) and verifies their SHA-256 hashes. The build checks out OpenSplat 1.2.2 at `2b90bb4` and builds its CUDA executable with Ninja. Keep space for the dependencies, build tree, installation and a temporary copy during the relocation test. The installed trainer adds about 2.7 GB.
@@ -21,7 +21,7 @@ On Visual Studio 2026, CUDA 13.0 needs a compatible host compiler. For example, 
 ```powershell
 cmake -S harfang-splat-viewer -B build/splat-viewer-full -G "Visual Studio 18 2026" -A x64 `
   -DCMAKE_CONFIGURATION_TYPES=Release -DBUILD_TESTING=ON -DVIEWER_GPU_TESTS=ON `
-  -DVIEWER_BUNDLE_OPENSPLAT=ON "-DCMAKE_INSTALL_PREFIX=$PWD/install/harfang-splat-viewer" `
+  -DVIEWER_BUNDLE_OPENSPLAT=ON "-DCMAKE_INSTALL_PREFIX=$PWD/install/splat-workbench" `
   "-DVIEWER_OPENSPLAT_MSVC_DIR=$PWD/deps/msvc-14.44/Contents/VC/Tools/MSVC/14.44.35207"
 cmake --build build/splat-viewer-full --config Release --parallel
 ctest --test-dir build/splat-viewer-full -C Release --output-on-failure
@@ -65,7 +65,7 @@ From a PowerShell window in the viewer repository, run the following commands.
 ```powershell
 cmake --workflow --preset windows-x64
 cmake --install build/windows-x64 --config Release --component viewer
-& ".\dist\windows-x64\harfang-splat-viewer.exe"
+& ".\dist\windows-x64\splat-workbench.exe"
 ```
 
 The workflow configures, builds and runs CTest. The install step stages the application, SDK DLLs, compiled assets, GaussSimplify, the OpenMP runtime and licenses in `dist/windows-x64`. With a different SDK location, use the individual preset steps instead.
@@ -110,7 +110,7 @@ The full SDK install supplies the CMake package and ImGui headers. The tool buil
 
 - [ ] Build from a fresh checkout with just the three installed packages. Confirm the application starts without a console window. Check that the [blue owl eye](ICON.md) appears in Explorer, the title bar and the taskbar. Check that the status bar reports **Forward / Direct3D 11** and that Houseplant submits 113,648 splats.
 - [ ] Run `sdk_and_camera`, `navigation`, `optimization`, `forward_smoke` and `installed_viewer`. The last test moves a clean installation to a path containing spaces and accents, starts it from an unrelated directory and reduces an external `.HGS` file when GPU tests are enabled.
-- [ ] Run `.\dist\windows-x64\harfang-splat-viewer.exe --render examples\inspect.json`. Check redirected JSON, foreground bounds, image orientation and GPU readback on DX11. Run `examples\motion.json` with FFmpeg on `PATH` and verify the MP4 and numbered depth frames.
+- [ ] Run `.\dist\windows-x64\splat-workbench.exe --render examples\inspect.json`. Check redirected JSON, foreground bounds, image orientation and GPU readback on DX11. Run `examples\motion.json` with FFmpeg on `PATH` and verify the MP4 and numbered depth frames.
 - [ ] Run GaussSimplify and Uniform on Houseplant. Test cancellation, **C**, HGS2 and PLY export and a Unicode temporary directory. Check that the helper runs without a console window.
 - [ ] Test Explorer, the file picker, drag and drop, and a quoted command-line path. The [Unicode entry point](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point) and [argument parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw) pass UTF-8 paths to HARFANG. Check cancellation and invalid files.
 - [ ] Move between 100%, 150% and 200% displays. Verify font size, toolbar hit testing, pan direction and cursor alignment with the [per-monitor DPI manifest](../packaging/windows/viewer.manifest). Verify **I**, **F**, **R** and **Ctrl+O** and test loss of focus during a drag.

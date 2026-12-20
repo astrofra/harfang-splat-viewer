@@ -1,11 +1,11 @@
-# HARFANG Splat Viewer guide
+# Splat Workbench guide
 
 ## Render from the command line
 
 After a [macOS build](#build-on-macos), run the executable inside the app bundle. These commands create two new output directories beside the example files.
 
 ```sh
-viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --render examples/inspect.json
 "$viewer" --render examples/motion.json
 ```
@@ -41,7 +41,7 @@ The command returns a JSON result with absolute file paths. Open `manifest.json`
 
 ## Train a capture
 
-For automation, see [Training jobs for AI agents](../documentation/HARFANG-Splat-Viewer.md#training-jobs). The CLI also accepts plain image sequences and can reserve validation views, export a spherical background and measure quality.
+For automation, see [Training jobs for AI agents](../documentation/Splat-Workbench.md#training-jobs). The CLI also accepts plain image sequences and can reserve validation views, export a spherical background and measure quality.
 
 1. Choose **File → Create Gaussian Splat…**. Full builds on Apple Silicon and Windows include the training engine. To use a different executable, expand **Training engine** and choose **Locate OpenSplat…**, or set `VIEWER_OPENSPLAT` to an absolute path before launch.
 2. Select the **Project folder** containing a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. COLMAP text and binary models are supported at the root, in `sparse/` or in `sparse/0/`. Select the parent of `images/`. Photographs alone require a separate reconstruction step. For a folder with multiple formats, select the layout to use.
@@ -54,7 +54,7 @@ The new capture opens as **Original**. With COLMAP and the original coordinates,
 To reopen the PLY from the first camera, supply the original project folder explicitly. This reads the reconstruction without running OpenSplat. A plain file open still fits the entire capture. JSON render jobs keep the original viewer camera conventions.
 
 ```powershell
-& ".\harfang-splat-viewer.exe" "D:\results\island.ply" --colmap-view "D:\captures\island"
+& ".\splat-workbench.exe" "D:\results\island.ply" --colmap-view "D:\captures\island"
 ```
 
 See [OpenSplat integration](OPENSPLAT.md) for accepted files, import budgets and recovery behavior.
@@ -76,6 +76,7 @@ File operations use temporary storage. Keep disk space available for the source 
 | --- | --- |
 | Open a capture | Cmd+O on macOS or Ctrl+O on Windows |
 | Compare original and optimized versions | C |
+| Switch between orbit and flight | V, the **Fly** button or **View → Fly** |
 | Orbit | Drag with the left mouse button |
 | Pan | Drag with the middle or right mouse button |
 | Zoom | Scroll |
@@ -86,6 +87,21 @@ File operations use temporary storage. Keep disk space available for the source 
 **Inertia** starts enabled. Orbit and pan ease into a drag and coast briefly on release. The wheel moves smoothly towards the requested distance. Reverse the wheel to cancel pending travel. Turn inertia off for direct tracking and immediate stops. Framing, resetting the view and leaving the viewport clear any remaining motion.
 
 Use **View → Inspector** to toggle the side panel. Change the background or opacity, or choose **Points (debug)** for a reduced preview. These display controls leave the file unchanged. Choose **File → Open Houseplant Sample** to return to the example.
+
+### Fly through a capture
+
+Press **V** and keep the pointer over the 3D view. Drag with the left or right mouse button to look around from your current position. Forward follows your gaze, including when you look up or down. Release the keys to stop immediately.
+
+| Action | AZERTY | QWERTY | Alternative |
+| --- | --- | --- | --- |
+| Forward / back | Z / S | W / S | ↑ / ↓ |
+| Left / right | Q / D | A / D | ← / → |
+| Rise / descend | Space / X | Space / X | |
+| Fly four times faster | Hold Shift | Hold Shift | |
+
+Scroll up to increase speed or down for fine adjustments. The initial speed scales with the distance to the orbit pivot, so you can zoom in before entering Fly for a slower start. **Inspector → Camera controls** shows the key names for your keyboard layout.
+
+Press **V** again to resume orbiting without moving the camera. **F** frames the capture, **R** restores the starting view and **View → First training camera** recalls the calibrated view when available. All three return to orbit mode.
 
 ## Build on macOS
 
@@ -103,7 +119,7 @@ For a clean Release build, run [rebuild.sh](../rebuild.sh) from the viewer repos
 
 ```sh
 ./rebuild.sh
-open "dist/dev/HARFANG Splat Viewer.app"
+open "dist/dev/Splat Workbench.app"
 ```
 
 The script uses the installed SDK, compiles the assets, runs CTest and replaces the development app only after a successful install. Each run uses a fresh directory under `build/`. A failed run keeps that directory for troubleshooting. Use `./rebuild.sh --no-gpu` without a graphical session. Set `HG_DIST` to change the distribution root or use `HG_CPPSDK_PATH`, `HG_ASSETC_PATH` and `HG_CORE_PACKAGE_PATH` for separate locations.
@@ -115,7 +131,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVIEWER_GPU_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PWD/dist/dev" --config Release --component viewer
-open "dist/dev/HARFANG Splat Viewer.app"
+open "dist/dev/Splat Workbench.app"
 ```
 
 The `viewer_assets` target stages the shader sources and project assets in `build/asset_input`, runs `assetc`, then copies the runtime files into the app. The `viewer_reducer` target stages the standalone GaussSimplify executable, OpenMP runtime and third-party notices. The installed bundle also includes the compiled shaders, font, sample and SDK runtime libraries. It runs independently of the SDK and the build directory.
@@ -126,7 +142,7 @@ Use a native arm64 shell on macOS 14 or newer with the three matching HARFANG pa
 
 ```sh
 ./rebuild.sh --full
-open "dist/dev/HARFANG Splat Viewer.app"
+open "dist/dev/Splat Workbench.app"
 ```
 
 This builds the app from scratch and replaces the development copy after the tests pass. The first run downloads OpenSplat, LibTorch and OpenCV. Subsequent runs reuse verified archives in `build/downloads/`. Set `VIEWER_OPENSPLAT_JOBS` to adjust the parallel compiler jobs (default 3). For a machine without a graphical session, `./rebuild.sh --full --no-gpu` compiles the Metal kernels and exercises training on CPU. Keep using `./rebuild.sh` for the lightweight build.
@@ -141,7 +157,7 @@ cmake --install build/macos-arm64-full --component viewer
 **File → Create Gaussian Splat…** should show the included engine. Leave **Device** on **Auto** and check for **MPS** in the progress panel. The [installation test](../cmake/CheckInstalled.cmake) relocates the app, checks the worker signature, trains on a tiny synthetic reconstruction and checks the resulting PLY. With GPU tests enabled, it also requires the worker to load its bundled Metal library on MPS. To check discovery and command-line compatibility without training, run
 
 ```sh
-env -u VIEWER_OPENSPLAT "dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer" --check-bundled-trainer
+env -u VIEWER_OPENSPLAT "dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench" --check-bundled-trainer
 ```
 
 ## Notarize a macOS release
@@ -171,7 +187,7 @@ Use Visual Studio 2022, CMake 3.26 or newer and the Windows DX11 versions of the
 ```powershell
 cmake --workflow --preset windows-x64
 cmake --install build/windows-x64 --config Release --component viewer
-& ".\dist\windows-x64\harfang-splat-viewer.exe"
+& ".\dist\windows-x64\splat-workbench.exe"
 ```
 
 ## Check a build or open a file from the terminal
@@ -179,7 +195,7 @@ cmake --install build/windows-x64 --config Release --component viewer
 `sdk_and_camera`, `navigation` and `optimization` run without a window. The optimization test launches the packaged reducer and checks cancellation, repeated runs, SH bands, source preservation and verified exports. The optional `forward_smoke` test exercises rendering, camera movement, resizing and the point preview. With GPU tests enabled, `installed_viewer` also runs a reduction from a relocated installation. With Python 3 installed, `render_jobs` also checks JSON validation. GPU-enabled tests check snapshot replay, diagnostic views, image sequences and encoder failures. If FFmpeg with libx264 and ffprobe are on `PATH`, they verify and decode an MP4. Use `VIEWER_GPU_TESTS=OFF` on machines without a graphical session.
 
 ```sh
-viewer="$PWD/dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
+viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --smoke-reduce --screenshot "$PWD/build/houseplant-reduced"
 "$viewer" "/path/to/capture.spz"
 ```

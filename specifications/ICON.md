@@ -1,21 +1,21 @@
-# HARFANG Splat Viewer app icon
+# Splat Workbench app icon
 
 ## Selected artwork · Version 4, blue owl eye
 
-[1024 × 1024 PNG](../packaging/icon/harfang-splat-viewer-v4-1024.png) · A single owl eye fills a midnight-blue macOS tile with transparent outer margins. Radial Gaussian splats form the iris, with larger blue splats tracing the brow.
+[1024 × 1024 PNG](../packaging/icon/splat-workbench-v4-1024.png) · A single owl eye fills a midnight-blue macOS tile with transparent outer margins. Radial Gaussian splats form the iris, with larger blue splats tracing the brow.
 
 The built-in image generation tool created this proposal from the prompt below. The PNG was exported at 1024 × 1024 and checked at 128, 64 and 32 pixels.
 
 ### Platform resources
 
-- **macOS** — CMake runs [MakeMacIcon.cmake](../cmake/MakeMacIcon.cmake) to generate the ten standard and Retina representations from the selected PNG. The app bundles `harfang-splat-viewer.icns` in `Contents/Resources`. The installation test reads `CFBundleIconFile` from the installed plist and checks all ten sizes.
-- **Windows** — The [resource script](../packaging/windows/viewer.rc) embeds the [multi-resolution ICO](../packaging/icon/harfang-splat-viewer.ico) as `GLFW_ICON`. This is the resource name the SDK's GLFW backend loads for its window class. The Windows build consumes the ICO directly.
+- **macOS** — CMake runs [MakeMacIcon.cmake](../cmake/MakeMacIcon.cmake) to generate the ten standard and Retina representations from the selected PNG. The app bundles `splat-workbench.icns` in `Contents/Resources`. The installation test reads `CFBundleIconFile` from the installed plist and checks all ten sizes.
+- **Windows** — The [resource script](../packaging/windows/viewer.rc) embeds the [multi-resolution ICO](../packaging/icon/splat-workbench.ico) as `GLFW_ICON`. This is the resource name the SDK's GLFW backend loads for its window class. The Windows build consumes the ICO directly.
 
 To refresh the Windows resource after an artwork change, run ImageMagick from the repository root.
 
 ```sh
-magick packaging/icon/harfang-splat-viewer-v4-1024.png \
-  -define icon:auto-resize=256,128,64,48,40,32,24,20,16 packaging/icon/harfang-splat-viewer.ico
+magick packaging/icon/splat-workbench-v4-1024.png \
+  -define icon:auto-resize=256,128,64,48,40,32,24,20,16 packaging/icon/splat-workbench.ico
 ```
 
 ### Version 4 prompt
@@ -30,7 +30,7 @@ Make the Gaussian splatting technique visually unmistakable. The iris is a radia
 
 ### Version 3 · Gaussian eyes
 
-[1024 × 1024 PNG](../packaging/icon/harfang-splat-viewer-v3-1024.png) · RGBA with a transparent background. This version returns to the charcoal, light grey and blue HARFANG owl. Each eye contains a single elliptical cyan splat.
+[1024 × 1024 PNG](../packaging/icon/splat-workbench-v3-1024.png) · RGBA with a transparent background. This version returns to the charcoal, light grey and blue HARFANG owl. Each eye contains a single elliptical cyan splat.
 
 The built-in image generation tool redrew the emblem using the original HARFANG 3D logo and the standalone owl as references. The proportions and shading vary slightly from the original artwork. The export was checked at 128, 64 and 32 pixels.
 
@@ -46,7 +46,7 @@ Square 1024 × 1024 PNG, real transparent background everywhere outside the embl
 
 ### Version 2 · All Gaussian splats
 
-[1024 × 1024 PNG](../packaging/icon/harfang-splat-viewer-v2-1024.png) · RGBA with transparent corners. The owl uses 17 elliptical splats. Three form each wing, five trace the headdress, four shape the body and two white splats form the eyes. The dark gap between them suggests the beak.
+[1024 × 1024 PNG](../packaging/icon/splat-workbench-v2-1024.png) · RGBA with transparent corners. The owl uses 17 elliptical splats. Three form each wing, five trace the headdress, four shape the body and two white splats form the eyes. The dark gap between them suggests the beak.
 
 The built-in image generation tool used version 1 as the reference. The PNG was exported at 1024 × 1024 and checked at 128, 64 and 32 pixels.
 
@@ -66,7 +66,7 @@ The mark is intentional, sparse and serene, with a very limited cool cyan/blue/w
 
 ### Version 1 · Geometric owl with a splat wing
 
-[1024 × 1024 PNG](../packaging/icon/harfang-splat-viewer-1024.png) · RGBA with transparent corners. The left wing retains the HARFANG silhouette. The right wing uses overlapping Gaussian ellipses.
+[1024 × 1024 PNG](../packaging/icon/splat-workbench-1024.png) · RGBA with transparent corners. The left wing retains the HARFANG silhouette. The right wing uses overlapping Gaussian ellipses.
 
 The built-in image generation tool used the HARFANG 3D logo and the blue HARFANG Studio icon as visual references. The square result was exported at 1024 × 1024 and checked at 128, 64 and 32 pixels.
 

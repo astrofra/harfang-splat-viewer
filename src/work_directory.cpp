@@ -47,7 +47,7 @@ std::string temp_root() {
 WorkDirectory::WorkDirectory(const std::string &parent) {
     std::random_device random;
     for (int attempt = 0; attempt < 8; ++attempt) {
-        path = hg::PathJoin(parent, ".harfang-splat-" + std::to_string(random()) + "-" + std::to_string(random()));
+        path = hg::PathJoin(parent, ".splat-workbench-" + std::to_string(random()) + "-" + std::to_string(random()));
         if (hg::MkDir(path.c_str(), 0700)) return;
     }
     throw std::runtime_error("Cannot create a working folder in " + parent + ". Check write permissions.");
