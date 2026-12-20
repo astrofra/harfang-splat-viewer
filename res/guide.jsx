@@ -3,6 +3,7 @@
 #include "layout.jsxinc"
 buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && arguments.length ? arguments[0] : null, {
   "title": "Splat Workbench",
+  "subtitle": "Gaussian Splatting Creation & Edition",
   "overview": {
     "section": "Overview",
     "title": "How many splats do you need?",

@@ -51,6 +51,9 @@ function buildViewerGuide(res, staging, book) {
         blue = rgb("HARFANG blue", [0, 94, 139]);
         rule = rgb("Hairline", [193, 205, 211]);
         wash = rgb("Code background", [242, 246, 248]);
+        var white = rgb("Cover white", [255, 255, 255]);
+        style("Cover title", "Roboto\tLight", 48, 54, white, -18);
+        style("Cover subtitle", "Roboto\tLight", 18, 23, white, 10);
         var condensed = "Roboto Condensed\tLight";
         style("Section", condensed, 10.5, 13, blue, 105, true);
         style("Title", "Roboto\tThin", 40, 47, ink, -15);
@@ -112,6 +115,28 @@ function buildViewerGuide(res, staging, book) {
         var frame = text(page, label, "Link", label, x, 516, w, 1);
         var source = doc.hyperlinkTextSources.add(frame.parentStory.texts[0]);
         doc.hyperlinks.add(source, doc.hyperlinkURLDestinations.add(url), {name: label, visible: false});
+    }
+
+    function cover(page) {
+        image(page, "viewer", 0, 0, width, height);
+        // Match the ImGui window background and fade to clear at mid-page.
+        var panel = box(page, "Cover gradient", 0, height / 2, width, height / 2, rgb("Window background", [29, 32, 36]));
+        var fade = panel.transparencySettings.gradientFeatherSettings;
+        fade.properties = {applied: true, type: GradientType.LINEAR, gradientStart: [width / 2, height],
+                           angle: 90, length: height / 2};
+        fade.opacityGradientStops[0].opacity = 100;
+        fade.opacityGradientStops[1].opacity = 0;
+        fade.opacityGradientStops[1].midpoint = 66;
+
+        var shadow = {mode: ShadowMode.DROP, blendMode: BlendMode.MULTIPLY,
+                      effectColor: rgb("Cover shadow", [0, 0, 0]), opacity: 50, useGlobalLight: false,
+                      xOffset: 0, yOffset: 1.2, size: 2, spread: 0, noise: 0};
+        function line(name, value, x, baseline) {
+            var frame = text(page, name, name, value, x, baseline, right - x, 1);
+            frame.transparencySettings.dropShadowSettings.properties = shadow;
+        }
+        line("Cover title", book.title, left - 2, 487);
+        line("Cover subtitle", book.subtitle, left, 518);
     }
 
     function pageHeader(page, section) {
@@ -202,6 +227,7 @@ function buildViewerGuide(res, staging, book) {
         doc.sections[0].pageNumberStyle = PageNumberStyle.ARABIC;
         doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
         doc.zeroPoint = [0, 0];
+        doc.transparencyPreferences.blendingSpace = BlendingSpace.RGB;
         doc.textPreferences.typographersQuotes = false;
         doc.metadataPreferences.documentTitle = book.title + " " + book.version + " | User guide";
         doc.metadataPreferences.description = "Train, reduce and inspect Gaussian splats. Render snapshots and compare calibrated views with JSON jobs.";
@@ -215,7 +241,7 @@ function buildViewerGuide(res, staging, book) {
             page.marginPreferences.properties = {top: m, bottom: m, left: m, right: m};
             doc.bookmarks.add(page, {name: p ? sections[p - 1].title : book.title});
             if (p) compose(page, sections[p - 1]);
-            else image(page, "viewer", 0, 0, width, height);
+            else cover(page);
         }
         doc.recompose();
         var frames = doc.textFrames.everyItem().getElements();
