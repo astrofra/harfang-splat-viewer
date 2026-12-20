@@ -198,11 +198,11 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
     {
       "section": "Spherical background",
       "title": "Add a distant background",
-      "intro": "First run `train-saari.json` on the undistorted Saari COLMAP project. Then run the job below to add a sphere. For each new radius, reuse the original `trained.ply`, keep the same validation views and change `output_dir`.",
+      "intro": "Run `train-project.json` with your undistorted COLMAP project in `capture/`. Then run the job below to add a sphere. For each radius, reuse the original `trained.ply`, keep the same validation views and change `output_dir`.",
       "steps": [
         {
           "title": "Choose a radius in project units",
-          "text": "Run `inspect` and start above `dataset.minimum_background_radius` for the default center. Enclose the cameras and the model. The radius of 1,500 is specific to Saari. Try a few values and compare the edges of nearby objects."
+          "text": "Run `inspect` and choose a radius above `dataset.minimum_background_radius` for the default center. Check that the sphere encloses the cameras and the model. Replace 50 with a value that fits your scene."
         },
         {
           "title": "Check where the colors came from",
@@ -215,8 +215,8 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ],
       "links": [
         {
-          "label": "Saari baseline job",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-saari.json",
+          "label": "Baseline training job",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-project.json",
           "width": 96
         },
         {
@@ -225,7 +225,7 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
           "width": 110
         }
       ],
-      "example": "{\n  \"mode\": \"evaluate\",\n  \"project\": \"output-saari-gsplat_OK\",\n  \"model\": \"saari-full/trained.ply\",\n  \"output_dir\": \"saari-sphere-1500\",\n  \"background\": {\n    \"radius\": 1500, \"count\": 16384, \"views\": 96,\n    \"opacity\": 0.95\n  },\n  \"quality\": {\n    \"split\": \"validation\", \"views\": 30,\n    \"width\": 512, \"min_psnr_db\": 25,\n    \"min_ssim\": 0.85, \"max_blank_views\": 0\n  }\n}"
+      "example": "{\n  \"mode\": \"evaluate\",\n  \"project\": \"capture\",\n  \"model\": \"capture-full/trained.ply\",\n  \"output_dir\": \"capture-sphere-50\",\n  \"background\": {\n    \"radius\": 50, \"count\": 16384, \"views\": 96,\n    \"opacity\": 0.95\n  },\n  \"quality\": {\n    \"split\": \"validation\", \"views\": 30,\n    \"width\": 512, \"min_psnr_db\": 25,\n    \"min_ssim\": 0.85, \"max_blank_views\": 0\n  }\n}"
     },
     {
       "section": "Quality checks",
@@ -304,7 +304,7 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "steps": [
         {
           "title": "Compare runs fairly",
-          "text": "Keep the split, renderer, width and view count fixed. Use `validation` to require held-out photos. The `auto` split can fall back to training images, which measure fit. Set minimum mean PSNR and SSIM from an accepted run. The Saari thresholds are examples."
+          "text": "Keep the split, renderer, width and view count fixed. Use `validation` to require held-out photos. The `auto` split can fall back to training images, which measure fit. Set PSNR and SSIM thresholds from an accepted run of the same scene."
         },
         {
           "title": "Stop or replay a run",

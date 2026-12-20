@@ -100,7 +100,7 @@ Read back an offscreen color attachment through bgfx. Wait for the reported comp
 ## Acceptance checks
 
 - Render Houseplant twice, compare decoded pixels, check orientation and color order, verify the requested dimensions and absence of UI, and replay a camera from the manifest.
-- Compare color, base, depth, SH and projected size at the same pose. Check the constant SH0 response on Houseplant and spatial variation on Saari SH3.
+- Compare color, base, depth, SH and projected size at the same pose. Check the constant SH0 response on Houseplant and spatial variation on an SH3 capture with directional color.
 - Render a short sequence and video on the same path. Verify endpoints, numbering, frame count, H.264 format, cadence and duration. Check that the MP4 decodes.
 - Exercise relative and Unicode paths, stdin, invalid inputs, odd video sizes, missing FFmpeg, encoder failure and an existing destination. No failure may replace an older render or leave a partial output directory.
 
@@ -108,4 +108,4 @@ Read back an offscreen color attachment through bgfx. Wait for the reported comp
 
 The viewer remains a C++14 SDK client. [Shader staging](../cmake/DiagnosticShaders.cmake) creates variants of the installed projection kernel inside the build directory. Each variant keeps the SDK's covariance, culling and compositing behavior. The regular color kernel stays unchanged. Framebuffer readback uses the classic Forward pipeline and a single reusable RGBA8 staging texture. The offline encoder blocks until FFmpeg accepts each frame, so processing speed never changes video duration.
 
-On macOS Metal, Houseplant rendered to a 321 × 197 framebuffer and replaying a stored camera reproduced the same PNG bytes. A four-second 1280 × 720 orbit produced 96 H.264 frames at 24 fps and decoded cleanly. For Saari, a first 640 × 400 view revealed a small object near the bottom edge. A second job used the saved eye and a narrower FOV to isolate it in full color, depth, projected size and SH energy. The [CLI tests](../tests/render_jobs.py) cover validation, image sequences, exact replay, protected destinations and FFmpeg errors. Native Windows DX11 results remain to be verified.
+On macOS Metal, Houseplant rendered to a 321 × 197 framebuffer and replaying a stored camera reproduced the same PNG bytes. A four-second 1280 × 720 orbit produced 96 H.264 frames at 24 fps and decoded cleanly. In a separate SH3 capture, a 640 × 400 view revealed a small object near the bottom edge. A second job used the saved eye and a narrower FOV to isolate it in full color, depth, projected size and SH energy. The [CLI tests](../tests/render_jobs.py) cover validation, image sequences, exact replay, protected destinations and FFmpeg errors. Native Windows DX11 results remain to be verified.

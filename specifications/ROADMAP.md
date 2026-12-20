@@ -26,7 +26,7 @@ Users can also convert the original without optimizing it. Each optimization sta
 | **M0 · SDK and tools** | Independent SDK and viewer builds, a shader package, and an automated C++14 test. | On a machine without HARFANG, Studio, or FABGen source checkouts, configure, link, and run the test against the installed SDK alone. Compile the shaders with the distributed tools. |
 | **M1 · First render** | Window, Dear ImGui, classic Forward pipeline, orbit camera, and HGS2 loading. | Display `plant.hgs`. Test orbit, zoom, framing, resizing, HiDPI, and shutdown. Trigger a shader error and check that the viewer explains it. |
 | **M2 · Open source files** | Native file picker, asynchronous PLY/SPLAT/SPZ import, statistics, and diagnostics. | Open each format in turn, then try a truncated file. The last valid capture stays visible. The viewer creates no files alongside the source. |
-| **M3 · Optimization** | Splat budget, SH degree limit, GaussSimplify, cancellation, and fixed-camera comparison. | Reduce Houseplant from 113,648 to 50,000 splats. Try a different budget starting from the original. Check SH3 and antialiasing on Saari. |
+| **M3 · Optimization** | Splat budget, SH degree limit, GaussSimplify, cancellation, and fixed-camera comparison. | Reduce Houseplant from 113,648 to 50,000 splats. Try a different budget starting from the original. Check that an SH3 capture retains its degree and antialiasing flag. |
 | **M4 · First usable release** | Export the original or the optimized result as PLY or HGS2. | Reopen both files. Check count, coordinate frame, color, SH, and antialiasing. A failed write leaves the destination intact. |
 | **M5 · Interchange formats** | SPLAT and SPZ v3 export, warnings about data loss, and independent validation. | Open each output in HARFANG and an independent reader. Confirm that SPLAT drops higher SH bands and that SPZ preserves the antialiasing flag. |
 | **M6 · Version 1.0** | Windows x64 installer built with Inno Setup, standalone macOS package, regression tests, and an English user guide. | Install outside the development tree. Open, optimize, export, and reopen a capture offline without the SDK. On Windows, also test an upgrade and uninstall. |
@@ -86,9 +86,9 @@ Keep all project documentation in English. Use English for application labels, t
 
 ### Camera inertia
 
-The [C++ navigation controller](../src/navigation.cpp) follows the three Lua controllers in `interactive-book/app/projects/saari`. HARFANG's trackball supplies the raw movement. Filter angular velocity in camera space and pan velocity in world space with a 60 ms response and exponential damping of 5 per second. Cap speeds at 3 radians per second for rotation and three camera distances per second for translation. Apply a critically damped spring with angular frequency 20 per second to log distance for proportional zoom.
+The [C++ navigation controller](../src/navigation.cpp) uses HARFANG's trackball for raw orbit, pan and zoom input. Filter angular velocity in camera space and pan velocity in world space with a 60 ms response and exponential damping of 5 per second. Cap speeds at 3 radians per second for rotation and three camera distances per second for translation. Apply a critically damped spring with angular frequency 20 per second to log distance for proportional zoom.
 
-The toolbar and **View → Inertia** share one session setting, enabled at launch. Clear momentum on a new gesture, focus loss, UI capture, framing, reset, capture replacement, disabling inertia and stalls longer than 100 ms. Keep direct input available on slow frames. The [reference test](../tests/navigation_tests.cpp) checks a 60 Hz Saari trajectory and compares coasting at 30 and 120 Hz without requiring the Lua runtime.
+The toolbar and **View → Inertia** share one session setting, enabled at launch. Clear momentum on a new gesture, focus loss, UI capture, framing, reset, capture replacement, disabling inertia and stalls longer than 100 ms. Keep direct input available on slow frames. The [reference test](../tests/navigation_tests.cpp) checks a recorded 60 Hz trajectory and compares coasting at 30 and 120 Hz without requiring the Lua runtime.
 
 ### M2–M3 · Preserve the original and generate an optimized version
 
@@ -129,7 +129,7 @@ Use an English setup wizard with a Start menu shortcut and an optional desktop s
 - [ ] Upgrade over the previous Windows release. Verify that only one application entry remains and preferences survive. Uninstall and check that application files and shortcuts are gone while user captures and exports remain intact.
 - [ ] Open every input format with and without optimization. Test `0 = all`, a smaller target, an oversized target, cancellation, and a missing reducer.
 - [ ] Reopen each exported format. Use a known asymmetric dataset to check count, axes, opacity, quaternion equivalence up to sign, SH bands, and antialiasing according to each format’s capabilities.
-- [ ] Compare fixed views and an orbit around Houseplant (SH0) and Saari (SH3). Measure load time, reduction time, output size, memory use, and frame time on the same machine. Inspect silhouettes, holes, and view-dependent color changes.
+- [ ] Compare fixed views and an orbit around both Houseplant (SH0) and a larger SH3 capture. Measure load time, reduction time, output size, memory use, and frame time on the same machine. Inspect silhouettes, holes, and view-dependent color changes.
 - [ ] Test read failures, a full disk, a write-protected destination, and closing the application during processing. Verify that the original files remain unchanged.
 
 **Training** — The [OpenSplat integration](OPENSPLAT.md) trains from a local reconstruction and opens the resulting Gaussian PLY in the viewer. Future work includes batch processing, spatial cropping, and transforms baked into exports. Scene editing and the Forward AAA pipeline remain outside the initial scope.

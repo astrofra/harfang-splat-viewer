@@ -166,7 +166,7 @@ viewer="$PWD/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer"
 "$viewer" --train job.json > result.json 2> progress.log
 ```
 
-For Python on either platform, set the `VIEWER` environment variable to the absolute path of the executable. Run from a writable folder containing `output-saari-gsplat_OK/`. The argument array preserves spaces and quotes. This example requires a GPU and a separate validation set.
+For Python on either platform, set the `VIEWER` environment variable to the absolute path of the executable. Run from a writable folder containing your undistorted COLMAP project in `capture/`. The argument array preserves spaces and quotes. This example requires a GPU and a separate validation set.
 
 ```python
 import json
@@ -186,7 +186,7 @@ def submit(job):
         raise RuntimeError("The process and the JSON report disagree")
     return report
 
-project = str(Path("output-saari-gsplat_OK").resolve())
+project = str(Path("capture").resolve())
 info = submit({"mode": "inspect", "project": project})
 if not info["ok"]:
     raise SystemExit(info["error"])
@@ -196,7 +196,7 @@ if not info["dataset"]["validation_available"]:
     raise SystemExit("This job requires a validation subproject")
 
 result = submit({
-    "project": project, "output_dir": "saari-quick",
+    "project": project, "output_dir": "capture-quick",
     "training": {"preset": "quick", "device": "gpu"},
     "quality": {"split": "validation", "width": 512, "views": 6}
 })
@@ -219,7 +219,9 @@ The installed `train.schema.json` describes version 1. Supply exactly one of `im
 | `train` (default) | `images` or `project`, optional `training` | OpenSplat training, verified `trained.ply`, optional processing and quality checks. |
 | `evaluate` | `project` and `model` in the same coordinate system | Reuse a PLY, HGS2, SPLAT or SPZ without retraining. Optional processing and quality checks work as in train mode. |
 
-For a fresh sequence, copy [`train-images.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-images.json) beside `frames/`. For Saari, copy [`train-saari.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-saari.json) next to the `output-saari-gsplat_OK` directory. The supplied poses and sparse points are preferable to solving the cameras again. For COLMAP, use the project root containing `images/` and the text or binary reconstruction at the root, in `sparse/` or in `sparse/0/`. Optional `layout` accepts `auto`, `colmap`, `nerfstudio`, `opensfm` or `openmvg`. Calibrated quality checks and background creation require undistorted COLMAP views.
+For a fresh sequence, copy [`train-images.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-images.json) beside `frames/`. If you already have camera poses and sparse points, reuse them. Copy [`train-project.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-project.json) beside `capture/` or set `project` to your own folder. This example requests a GPU and held-out views in `capture/validation/`.
+
+For COLMAP, use the project root containing `images/` and the text or binary reconstruction at the root, in `sparse/` or in `sparse/0/`. Optional `layout` accepts `auto`, `colmap`, `nerfstudio`, `opensfm` or `openmvg`. Calibrated quality checks and background creation require undistorted COLMAP views.
 
 ### Raw images
 
@@ -293,15 +295,15 @@ For example, after running `train-images.json`, save this job next to it. It com
 
 ### Compare a spherical background
 
-Omit `background` to leave the model unchanged. To test multiple radii, start each evaluation from the same model without a sphere. Use the same quality settings as the baseline. This example starts from the output of `train-saari.json` in the same directory.
+Run `train-project.json` without a `background` to establish a baseline. Save the following job beside it. Replace the example radius of 50 with a value that fits your scene. For each trial, reuse the original `trained.ply` and the same quality settings, then choose a new `output_dir`.
 
 ```json
 {
   "mode": "evaluate",
-  "project": "output-saari-gsplat_OK",
-  "model": "saari-full/trained.ply",
-  "output_dir": "saari-sphere-1500",
-  "background": {"radius": 1500, "count": 16384, "views": 96, "opacity": 0.95},
+  "project": "capture",
+  "model": "capture-full/trained.ply",
+  "output_dir": "capture-sphere-50",
+  "background": {"radius": 50, "count": 16384, "views": 96, "opacity": 0.95},
   "quality": {"split": "validation", "views": 30, "width": 512,
               "min_psnr_db": 25, "min_ssim": 0.85, "max_blank_views": 0}
 }
@@ -309,7 +311,7 @@ Omit `background` to leave the model unchanged. To test multiple radii, start ea
 
 - The required radius is in project units. The optional `center` is a world-space XYZ triple, defaulting to the sparse point centroid. For the default center, start above the `dataset.minimum_background_radius` returned by `inspect`. A custom center changes the required radius. The preflight checks training cameras, validation cameras used by the job and up to 100,000 sparse seeds. Check the trained bounds too. A larger radius reduces parallax but extreme sizes can affect clipping and precision.
 - The layer contains flat, tangent SH0 Gaussians distributed over a sphere. The default count is 16,384. Up to 96 training images contribute by default. A mask projected from the seeds suppresses foreground, and each color channel uses a median across visible samples. Unseen directions use colors from nearby observed sectors. Check `background.coverage`, `measured` and `extrapolated`. Thin foreground, reflections or a moving sky can bias this estimate.
-- `background.ply` contains the layer alone and `composite.ply` includes the source model. The sphere stays fixed in world coordinates and approximates infinity from inside it. Existing opaque backgrounds may hide it. Inspect the result from inside the sphere. For the Saari example, run `"$viewer" saari-sphere-1500/composite.ply --colmap-view output-saari-gsplat_OK`. This opens the first calibrated camera in the desktop app. **View > First training camera** restores it. Auto-framing the entire capture places the camera outside the shell.
+- `background.ply` contains the layer alone and `composite.ply` includes the source model. The sphere stays fixed in world coordinates and approximates infinity from inside it. Existing opaque backgrounds may hide it. To inspect the result from inside the sphere, run `"$viewer" capture-sphere-50/composite.ply --colmap-view capture` from the job folder. This opens the first calibrated camera in the desktop app. **View > First training camera** restores it. Auto-framing the entire capture places the camera outside the shell.
 
 ### Quality and decisions
 
@@ -325,7 +327,7 @@ The viewer selects up to `views` evenly spaced records (default 30, maximum 128)
 | `quality.worst_view` | Zero-based index of the lowest PSNR. Inspect that comparison first. The three panels show reference, render and absolute error amplified 4×. |
 | `quality.passed` | Mean PSNR and SSIM meet their minima, and the number of blank frames is at most `max_blank_views`. By default only blank views cause rejection. |
 
-Use `min_psnr_db` and `min_ssim` from an accepted baseline for the same scene. Review fine detail and the worst frames before selecting a candidate. The thresholds in the Saari example are illustrative. Open the comparison PNG for the worst view and report the region that changed. Use `quality.render_job` to find `render.json` and [replay the calibrated views](#reframe-or-compare) with `--render`. Set `input` to `background.ply` to inspect the layer alone from the same cameras.
+Set `min_psnr_db` and `min_ssim` from an accepted baseline for the same scene. The values of 25 dB and 0.85 above are examples. Review fine detail and the worst frames before selecting a candidate. Open the comparison PNG for the worst view and report the region that changed. Use `quality.render_job` to find `render.json` and [replay the calibrated views](#reframe-or-compare) with `--render`. Set `input` to `background.ply` to inspect the layer alone from the same cameras.
 
 ### Supervision and exit codes
 

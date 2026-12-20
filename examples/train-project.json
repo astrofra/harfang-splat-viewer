@@ -1,8 +1,8 @@
 {
   "version": 1,
   "mode": "train",
-  "project": "output-saari-gsplat_OK",
-  "output_dir": "saari-full",
+  "project": "capture",
+  "output_dir": "capture-full",
   "training": {
     "device": "gpu",
     "preset": "full"

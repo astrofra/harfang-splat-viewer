@@ -82,7 +82,7 @@ set(training_files
     "${CMAKE_CURRENT_SOURCE_DIR}/documentation/HARFANG-Splat-Viewer.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train.schema.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-images.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-saari.json")
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-project.json")
 if(APPLE)
     set_source_files_properties(${training_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/training)
     target_sources(${viewer} PRIVATE ${training_files})

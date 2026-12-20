@@ -211,14 +211,14 @@
     {
       "section": "Spherical background",
       "title": "Add a distant background",
-      "intro": "First run `train-saari.json` on the undistorted Saari COLMAP project. Then run the job below to add a sphere. For each new radius, reuse the original `trained.ply`, keep the same validation views and change `output_dir`.",
+      "intro": "Run `train-project.json` with your undistorted COLMAP project in `capture/`. Then run the job below to add a sphere. For each radius, reuse the original `trained.ply`, keep the same validation views and change `output_dir`.",
       "job": {
         "mode": "evaluate",
-        "project": "output-saari-gsplat_OK",
-        "model": "saari-full/trained.ply",
-        "output_dir": "saari-sphere-1500",
+        "project": "capture",
+        "model": "capture-full/trained.ply",
+        "output_dir": "capture-sphere-50",
         "background": {
-          "radius": 1500,
+          "radius": 50,
           "count": 16384,
           "views": 96,
           "opacity": 0.95
@@ -235,7 +235,7 @@
       "steps": [
         {
           "title": "Choose a radius in project units",
-          "text": "Run `inspect` and start above `dataset.minimum_background_radius` for the default center. Enclose the cameras and the model. The radius of 1,500 is specific to Saari. Try a few values and compare the edges of nearby objects."
+          "text": "Run `inspect` and choose a radius above `dataset.minimum_background_radius` for the default center. Check that the sphere encloses the cameras and the model. Replace 50 with a value that fits your scene."
         },
         {
           "title": "Check where the colors came from",
@@ -248,8 +248,8 @@
       ],
       "links": [
         {
-          "label": "Saari baseline job",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-saari.json",
+          "label": "Baseline training job",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-project.json",
           "width": 96
         },
         {
@@ -336,7 +336,7 @@
       "steps": [
         {
           "title": "Compare runs fairly",
-          "text": "Keep the split, renderer, width and view count fixed. Use `validation` to require held-out photos. The `auto` split can fall back to training images, which measure fit. Set minimum mean PSNR and SSIM from an accepted run. The Saari thresholds are examples."
+          "text": "Keep the split, renderer, width and view count fixed. Use `validation` to require held-out photos. The `auto` split can fall back to training images, which measure fit. Set PSNR and SSIM thresholds from an accepted run of the same scene."
         },
         {
           "title": "Stop or replay a run",

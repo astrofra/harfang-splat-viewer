@@ -2,7 +2,7 @@
 
 **Status** · Proposed interactive feature. Version 0.4.0 can render [offline video from a JSON camera path](RENDER_JOBS.md). The batch encoder uses blocking writes to preserve every frame. Live recording still needs real-time scheduling, a bounded queue and interactive controls.
 
-The user presses **Record**, navigates through a Gaussian splat in real time, then presses **Stop** to save an MP4. The video follows the actual camera, including Saari-style inertia, gentle stops and the time spent looking at a detail. The first release writes a local, silent H.264 video. Audio, network broadcasting and offline camera paths are out of scope.
+The user presses **Record**, navigates through a Gaussian splat in real time, then presses **Stop** to save an MP4. The video follows the actual camera, including inertia, gentle stops and the time spent looking at a detail. The first release writes a local, silent H.264 video. Audio, network broadcasting and offline camera paths are out of scope.
 
 ## What goes into the file
 
@@ -80,6 +80,6 @@ ffmpeg -v error -xerror -i "$temporary_mp4" -f null -
 
 **Viewer acceptance tests**
 
-- Record ten seconds of Houseplant with inertia on and off, then a minute of Saari. Compare the first, middle and last frames against the preview. Check orientation, colors, opacity, motion and absence of UI.
+- Record ten seconds of Houseplant with inertia on and off, then record one minute with a larger SH3 capture. Compare the first, middle and last frames against the preview. Check orientation, colors, opacity, motion and absence of UI.
 - Force 15, 30 and 90 fps rendering, resize, hide the inspector and minimize. Check a constant 30 fps stream, unchanged output size and duration within one frame. Confirm the application stays interactive and queue depth remains bounded.
 - Test missing FFmpeg, missing `libx264`, a stalled child, a full disk, a destination with spaces and accents, overwrite refusal, cancellation and repeated starts. Verify existing files survive, all children exit and no GPU buffers remain in use.

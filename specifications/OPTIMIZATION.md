@@ -36,7 +36,7 @@ The application UI and diagnostics use English. System file pickers follow the O
 | Houseplant, GaussSimplify, 50,000 | The packaged helper reduces 113,648 splats to 50,000 with SH0. The viewer shows about 56% removed and can switch back to 113,648 at the same camera pose. |
 | Second run, Uniform, 75% | The result contains 85,236 splats from the original, even after the 50,000-splat run. |
 | Zero, full or oversized budget | No reducer is launched. The displayed count stays unchanged. SH and storage conversion still work. |
-| Saari or a known SH3 fixture | Verify retention at SH3 and truncation at a lower degree, antialiasing, normalization, provenance and finite bounds. |
+| A known SH3 fixture | Verify retention at SH3 and truncation at a lower degree, antialiasing, normalization, provenance and finite bounds. |
 | Damaged input, missing helper or cancellation | The original and last valid result remain usable. A new job can start after cleanup. |
 | HGS and PLY export | Reopen both with the SDK. Check counts, SH, antialiasing and representative attributes. Protect the source and leave existing files intact on failure. |
 | Relocated install | Import, reduce and render without the development toolchain, including from a path with spaces and non-ASCII characters. |
