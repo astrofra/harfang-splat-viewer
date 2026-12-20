@@ -1,6 +1,6 @@
 # Train a Gaussian splat with OpenSplat
 
-**Status** · Proposed desktop feature after [version 1.0](ROADMAP.md). The current viewer can already open a trained Gaussian PLY. **File → Train with OpenSplat…** will let users create one from a local reconstruction, follow training and inspect the result in the same window.
+**Status** · Implemented in **File → Train with OpenSplat…**. The [desktop guide](GUIDE.md#train-a-capture) covers setup, training and inspection. The optional CMake cache entry `VIEWER_OPENSPLAT_DEFAULT` provides a machine-specific absolute fallback after the session selection, environment override and PATH. It does not install or link the trainer.
 
 Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as an optional local executable. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer. The renderer, shader package and `--render` job format stay unchanged.
 
@@ -31,7 +31,7 @@ Follow OpenSplat's [project detection order](https://github.com/WebODM/OpenSplat
 | Project | Required contents and checks |
 | --- | --- |
 | [Nerfstudio](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/nerfstudio.cpp) | `transforms.json` with `camera_model`, calibrated `frames`, image paths and a nonempty `ply_file_path` pointing to the colored sparse cloud. |
-| [COLMAP](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/colmap.cpp) | `images/` plus `cameras.bin`, `images.bin` and `points3D.bin` together at the root or in `sparse/0/`. Select the project root. Text-only reconstructions need conversion to binary first. |
+| [COLMAP](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/colmap.cpp) | `images/` plus matching `cameras`, `images` and `points3D` files in [binary or text format](https://colmap.github.io/format.html) at the root, under `sparse/0/` or under `sparse/`. The private binary model contains calibrated cameras, poses and colored seeds. The trainer ignores observation tracks, so staged records have empty tracks. |
 | [OpenSfM](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensfm.cpp) | `reconstruction.json` and `image_list.txt` at the root or together under `opensfm/`, with images, shots, cameras and points. Warn when OpenSplat will use only the first reconstruction. |
 | [OpenMVG](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/openmvg.cpp#L226-L252) | `sfm_data.json`, `colorized.ply` and images resolved from `root_path`. Rewrite the staged JSON's image root relative to the child's working directory. |
 
@@ -113,7 +113,9 @@ If verification succeeded but preview creation or publication failed, retain the
 | 3 · Real training | On each target platform run the quick check below on a small known reconstruction. Record trainer version, device, elapsed time, peak memory, count, SH and PLY size. Test paths with spaces and accents, failure to allocate GPU memory and a CPU run. Confirm a read-only project and its parent stay unchanged. |
 | 4 · Viewer regression | Reopen the saved PLY after restarting without OpenSplat. Compare fixed views, asymmetric landmarks, colors and bounds against a direct open of the trainer output. Optimize, compare with **C**, export HGS2 and PLY, then reopen both. Verify the original PLY is byte-identical to the trainer output. |
 
-**Manual quick check.** In a fresh directory, place a copy of a prepared reconstruction in `project/`, for example the extracted Banana dataset from the [upstream run instructions](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/README.md#run). Set `VIEWER_OPENSPLAT` and `viewer` to absolute executable paths. This exercises the file exchange with the current viewer, independently of the proposed UI.
+**Integrated check** · CTest runs `training` with a fake trainer and no GPU requirement. Build the optional `train_smoke` target with tests enabled to exercise the same document worker with real data. Pass absolute paths to the trainer, project and a new PLY. Append `full` for the defaults or `cpu` for a three-step CPU test. Without either argument it runs the quick preset. This developer executable is excluded from installation.
+
+**Manual quick check.** In a fresh directory, place a copy of a prepared reconstruction in `project/`, for example the extracted Banana dataset from the [upstream run instructions](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/README.md#run). Set `VIEWER_OPENSPLAT` and `viewer` to absolute executable paths. This exercises file exchange independently of the UI.
 
 ```sh
 "$VIEWER_OPENSPLAT" project -o result.ply -n 2000 -d 2 --sh-degree 1 --max-gaussians 250000 &&
@@ -126,6 +128,10 @@ JSON
 
 Check `capture.splats > 0`, `capture.sh_degree == 1` and zero `blank_frames` in each output. Inspect the PNGs and reuse the [recorded camera and clip range](CODEX_SNAPSHOTS.md) for comparisons. Different training backends can produce different counts and images.
 
-**Evidence on December 19, 2026.** On macOS ARM64, the 0.4.0 Metal viewer rendered synthetic PLY files matching the upstream layout at SH1, SH2 and SH3, each with three asymmetric Gaussians. All nine front, side and SH energy images were nonblank. A one-byte truncation failed without publishing an output directory. An isolated build of the upstream argument parser accepted both example commands. A full OpenSplat training run and Windows checks remain pending.
+**Windows x64 validation, December 20, 2026** · OpenSplat 1.2.2 (2b90bb4), LibTorch 2.10.0 cu130, OpenCV 4.11, RTX 4060, CUDA 13.0, Direct3D 11. The Saari text model supplied 270 training views at 1024 × 768 and 16,547 sparse points. The 30 validation views were excluded. The viewer worker produced 25,734 SH3 splats in a 6,383,612-byte PLY in 406 seconds at the defaults. The original file retained its iteration comment. The quick preset took 13.8 seconds and produced 16,547 SH1 splats. A three-iteration CPU smoke test also passed. A separate 30,000-iteration reference run from a pycolmap binary conversion averaged 92% whole-GPU utilization in 118 samples, with 2,588 MiB peak total GPU memory observed. These measurements include desktop use.
+
+The desktop COLMAP preview uses the input model's first pose and vertical field of view when project coordinates are preserved. The image X axis is corrected in the interactive projection. The renderer, PLY and JSON render format are unchanged. `--colmap-view <project>` restores this framing for an existing file without invoking OpenSplat. This does not read `--output-cameras`.
+
+**macOS** · The 0.4.0 Metal viewer rendered synthetic PLY files matching the upstream layout at SH1, SH2 and SH3. All nine front, side and SH energy images were nonblank. A one-byte truncation failed without publishing an output directory. Real MPS and macOS CPU training remain unverified.
 
 **Later extensions** · Evaluate intermediate previews from completed `--save-every` files, resuming from an original [OpenSplat checkpoint](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/model.cpp#L874-L912), and viewing poses from `--output-cameras`. A viewer PLY export omits the iteration metadata needed for resume. Camera conversion needs a separate check of axes, intrinsics and scale before using those poses in render jobs.

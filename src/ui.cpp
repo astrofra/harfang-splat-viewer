@@ -213,6 +213,218 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
 
 } // namespace
 
+void TrainingDialog::update() {
+    using namespace std::chrono;
+    if (check.valid()) {
+        if (refresh) *cancel = true;
+        if (check.wait_for(milliseconds(0)) != std::future_status::ready) return;
+        auto result = check.get();
+        if (!*cancel) {
+            tool = std::move(result.first);
+            project = std::move(result.second);
+        } else reprobe = true;
+    }
+    if (!refresh) return;
+    cancel = std::make_shared<std::atomic<bool>>(false);
+    auto stop = cancel;
+    auto r = request;
+    auto known = tool;
+    const bool probe = reprobe;
+    refresh = reprobe = false;
+    check = std::async(std::launch::async, [r, stop, known, probe] {
+        auto executable = probe ? probe_trainer(r, *stop) : known;
+        ProjectInfo info;
+        if (!r.project.empty() && !*stop) info = inspect_project(r, *stop);
+        return std::make_pair(std::move(executable), std::move(info));
+    });
+}
+
+void TrainingDialog::draw(Document &doc, Action &action, float dpi, bool open) {
+    auto &r = request;
+    const auto size = ImGui::GetIO().DisplaySize;
+    const auto alert = ImVec4(1.f, .75f, .4f, 1.f);
+    const char *title = "Train with OpenSplat";
+    if (open && !doc.busy() && doc.recovery_file().empty()) {
+        refresh = reprobe = true;
+        ImGui::OpenPopup(title);
+    }
+    ImGui::SetNextWindowSize({std::min(size.x, 620 * dpi), std::min(size.y, 586 * dpi)});
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        update();
+        ImGui::BeginChild("Settings", {0, -ImGui::GetFrameHeightWithSpacing() - 6 * dpi});
+        auto path = [&](const char *name, const std::string &value, Action pick) {
+            if (ImGui::Button(name, {178 * dpi, 0})) action = pick;
+            ImGui::SameLine();
+            ImGui::TextWrapped("%s", value.empty() ? "Select a path" : value.c_str());
+        };
+        path("Locate OpenSplat...", tool.path, Action::locate_trainer);
+        if (!tool.version.empty()) ImGui::TextColored(accent, "OpenSplat %s", tool.version.c_str());
+        path("Project folder...", r.project, Action::project_folder);
+        path("Save PLY as...", r.destination, Action::training_output);
+        if (project.layouts.size() > 1) {
+            ImGui::TextColored(alert, "Multiple reconstructions detected. Choose the one to stage.");
+            if (ImGui::BeginCombo("Layout", layout_name(project.selected))) {
+                for (auto type : project.layouts) {
+                    if (ImGui::Selectable(layout_name(type), type == project.selected)) {
+                        r.layout = type;
+                        refresh = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+        if (project.selected != Layout::automatic)
+            ImGui::TextColored(accent, "%s    /    %llu images    /    %llu points", layout_name(project.selected),
+                (unsigned long long)project.images, (unsigned long long)project.points);
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::PushItemWidth(178 * dpi);
+        if (ImGui::InputInt("Iterations", &r.iterations, 100, 1000)) refresh = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Quick check")) {
+            r.iterations = 2000;
+            r.downscale = 2;
+            r.degree = 1;
+            r.budget = 250000;
+            refresh = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Defaults")) {
+            r.iterations = 30000;
+            r.downscale = 1;
+            r.degree = 3;
+            r.budget = 1000000;
+            r.cpu = r.center = false;
+            r.masks = refresh = true;
+        }
+        int scale = r.downscale == 4 ? 2 : r.downscale - 1;
+        if (ImGui::Combo("Image downscale", &scale, "1   Original\0" "2   Half\0" "4   Quarter\0")) r.downscale = 1 << scale;
+        int sh = r.degree - 1;
+        if (ImGui::Combo("Maximum SH degree", &sh, "1\0" "2\0" "3\0")) {
+            r.degree = sh + 1;
+            refresh = true;
+        }
+        if (ImGui::InputInt("Gaussian budget", &r.budget, 10000, 100000)) refresh = true;
+        ImGui::SameLine();
+        ImGui::TextDisabled("Max %s", format_count(import_limit(r.degree)).c_str());
+        int device = int(r.cpu);
+        if (ImGui::Combo("Device", &device, "Auto (prefer GPU)\0CPU\0")) r.cpu = device == 1;
+        ImGui::PopItemWidth();
+        ImGui::Checkbox("Center and rescale", &r.center);
+        hint("Leave off to preserve the project's coordinates and scale.");
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Use image masks", &r.masks)) refresh = true;
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextWrapped("Training can occupy the GPU for a long time. The image cache and actual splat count can grow.");
+        if (project.output_bytes)
+            ImGui::TextDisabled("Staging %s   /   PLY %s   /   Preview %s", file_size(project.input_bytes).c_str(),
+                file_size(project.output_bytes).c_str(), file_size(project.preview_bytes).c_str());
+        std::string issue;
+        if (check.valid() || refresh) issue = "Checking trainer and project...";
+        else {
+            try { check_options(tool, r); }
+            catch (const std::exception &e) { issue = e.what(); }
+            if (issue.empty()) issue = r.project.empty() ? "Choose a prepared reconstruction with calibrated images and points." : project.error;
+        }
+        ImGui::PushTextWrapPos(0.f);
+        if (!project.warning.empty()) ImGui::TextColored(alert, "%s", project.warning.c_str());
+        if (!issue.empty()) ImGui::TextColored(alert, "%s", issue.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndChild();
+        ImGui::BeginDisabled(!issue.empty() || r.destination.empty() || doc.busy());
+        if (button("Start Training", true, 178 * dpi)) {
+            auto job = r;
+            job.executable = tool.path;
+            job.layout = project.selected;
+            doc.train(job);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            if (cancel) *cancel = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Recheck")) refresh = reprobe = true;
+        ImGui::EndPopup();
+    }
+
+    if (doc.training()) {
+        const auto status = doc.training_status();
+        const float width = std::min(size.x, dpi * 540), height = 99 * dpi;
+        panel("##Training", (size.x - width) / 2, std::max(0.f, size.y - height - 46 * dpi), width, height);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(accent, "%s   /   %.1f s   %s", doc.stage(), doc.elapsed(), status.backend.c_str());
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(), width - 173 * dpi));
+        if (ImGui::Button("Details")) details = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) doc.cancel();
+        if (std::string(doc.stage()) == "Training" && status.step > 0) {
+            ImGui::Text("Iteration %d / %d    Loss %.6g", status.step, status.iterations, status.loss);
+            ImGui::ProgressBar(float(status.step) / status.iterations, {-1, 7 * dpi}, "");
+        } else if (std::string(doc.stage()) == "Preprocessing images" && status.image_total) {
+            ImGui::Text("%d / %d images", status.images, status.image_total);
+            ImGui::ProgressBar(float(status.images) / status.image_total, {-1, 7 * dpi}, "");
+        } else if (status.step) ImGui::TextDisabled("Last iteration %d    Loss %.6g", status.step, status.loss);
+        else ImGui::TextDisabled("Waiting for progress%s", std::string(1 + int(doc.elapsed() * 2) % 3, '.').c_str());
+        ImGui::End();
+    }
+    if (details) {
+        const auto status = doc.training_status();
+        ImGui::SetNextWindowSize({std::min(size.x, 600 * dpi), std::min(size.y, 330 * dpi)}, ImGuiCond_Appearing);
+        if (ImGui::Begin("OpenSplat details", &details, ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::TextWrapped("%s   %s", status.executable.c_str(), status.version.c_str());
+            ImGui::TextWrapped("%s", status.command.c_str());
+            if (status.exit_code >= 0) ImGui::Text("Exit code %lld", (long long)status.exit_code);
+            ImGui::BeginChild("Diagnostics", {0, 0}, true, ImGuiWindowFlags_HorizontalScrollbar);
+            const bool follow = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
+            ImGui::TextUnformatted(status.log.c_str());
+            if (follow) ImGui::SetScrollHereY();
+            ImGui::EndChild();
+        }
+        ImGui::End();
+    }
+    if (!doc.training_summary.empty() && !ImGui::IsPopupOpen("Training complete")) ImGui::OpenPopup("Training complete");
+    if (ImGui::BeginPopupModal("Training complete", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushTextWrapPos(475 * dpi);
+        ImGui::TextUnformatted(doc.training_summary.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            doc.training_summary.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Details")) {
+            doc.training_summary.clear();
+            details = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!doc.recovery_file().empty() && !doc.busy() && !ImGui::IsPopupOpen("Recover PLY")) ImGui::OpenPopup("Recover PLY");
+    if (ImGui::BeginPopupModal("Recover PLY", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushTextWrapPos(480 * dpi);
+        ImGui::TextUnformatted(doc.error.c_str());
+        if (doc.unverified) ImGui::TextColored(alert, "Unverified file. Only the header and payload size were checked.");
+        ImGui::TextWrapped("The PLY will remain here if you quit\n%s", doc.recovery_file().c_str());
+        ImGui::PopTextWrapPos();
+        if (button(doc.unverified ? "Save Unverified PLY As..." : "Save As...", true)) {
+            action = Action::recover_output;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Discard PLY")) {
+            doc.discard_recovered();
+            doc.error.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
 void Interface::set_scale(float scale) {
     dpi = scale;
     ImGuiStyle style;
@@ -252,6 +464,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
     const float side = inspector && capture && size.x >= 650 * dpi && size.y >= 180 * dpi ? std::round(324 * dpi) : 0;
     viewport = {0, int(menu + tools), int(size.x - side), int(std::max(menu + tools, size.y - status))};
     bool about = false;
+    bool train = false;
 
     if (ImGui::BeginMainMenuBar()) {
         if (ImGui::BeginMenu("File")) {
@@ -263,6 +476,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             ImGui::BeginDisabled(doc.busy());
             if (ImGui::MenuItem("Open...", shortcut)) action = Action::open;
             if (ImGui::MenuItem("Open Houseplant Sample")) action = Action::sample;
+            if (ImGui::MenuItem("Train with OpenSplat...", nullptr, false, doc.recovery_file().empty())) train = true;
             if (ImGui::MenuItem("Export As...", nullptr, false, capture != nullptr)) export_requested = true;
             if (ImGui::MenuItem("Close", nullptr, false, capture != nullptr)) action = Action::close;
             ImGui::EndDisabled();
@@ -273,8 +487,9 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         if (ImGui::BeginMenu("View")) {
             if (ImGui::MenuItem("Frame All", "F", false, capture != nullptr)) action = Action::frame;
             if (ImGui::MenuItem("Reset View", "R", false, capture != nullptr)) action = Action::reset;
+            if (ImGui::MenuItem("First training camera", nullptr, false, doc.has_training_view)) doc.training_view();
             ImGui::MenuItem("Inertia", "I", &inertia);
-            ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr);
+            ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr && !doc.training());
             ImGui::MenuItem("Inspector", nullptr, &inspector);
             ImGui::EndMenu();
         }
@@ -293,10 +508,12 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         const float space = (size.x - side) / dpi;
         if (space >= 292) {
             ImGui::SameLine(108 * dpi);
+            ImGui::BeginDisabled(doc.training());
             if (button("Original", !doc.show_result, 80 * dpi)) doc.show_result = false;
             ImGui::SameLine(0, 2 * dpi);
             ImGui::BeginDisabled(!doc.optimized);
             if (button("Optimized", doc.show_result, 94 * dpi)) doc.show_result = true;
+            ImGui::EndDisabled();
             ImGui::EndDisabled();
             hint("Press C to compare from the same camera.");
         }
@@ -327,15 +544,16 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
     }
     if (!capture && !doc.busy()) {
         const float w = std::min(size.x, 310 * dpi);
-        panel("##Welcome", (size.x - w) * 0.5f, size.y * 0.5f - 72 * dpi, w, 144 * dpi);
+        panel("##Welcome", (size.x - w) * 0.5f, size.y * 0.5f - 86 * dpi, w, 172 * dpi);
         ImGui::TextUnformatted("Drop a PLY, SPLAT, SPZ or HGS2 file");
         ImGui::Spacing();
         if (ImGui::Button("Open Gaussian Splat...", {-1, 0})) action = Action::open;
         if (ImGui::Button("Open Houseplant Sample", {-1, 0})) action = Action::sample;
+        if (ImGui::Button("Train with OpenSplat...", {-1, 0})) train = true;
         ImGui::End();
     }
 
-    if (doc.busy()) {
+    if (doc.busy() && !doc.training()) {
         const float w = std::min(float(viewport.ex), 404 * dpi);
         const float h = ImGui::GetFrameHeight() + 2 * style.WindowPadding.y;
         panel("##Progress", (viewport.ex - w) * .5f, viewport.ey - h - 14 * dpi, w, h);
@@ -393,7 +611,8 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::EndPopup();
     }
     if (about) ImGui::OpenPopup("About");
-    if (!error.empty() && !ImGui::IsPopupOpen("Operation failed"))
+    training.draw(doc, action, dpi, train);
+    if (!error.empty() && doc.recovery_file().empty() && !ImGui::IsPopupOpen("Operation failed"))
         ImGui::OpenPopup("Operation failed");
     if (ImGui::BeginPopupModal("About", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted("HARFANG Splat Viewer");
@@ -407,6 +626,11 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::PushTextWrapPos(370 * dpi);
         ImGui::TextUnformatted(error.c_str());
         ImGui::PopTextWrapPos();
+        if (!doc.training_status().log.empty() && ImGui::Button("OpenSplat details")) {
+            training.details = true;
+            error.clear();
+            ImGui::CloseCurrentPopup();
+        }
         if (ImGui::Button("OK", {80 * dpi, 0}) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
             error.clear();
             ImGui::CloseCurrentPopup();

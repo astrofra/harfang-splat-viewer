@@ -57,11 +57,17 @@ endif()
 include(cmake/Assets.cmake)
 include(cmake/Reducer.cmake)
 add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp src/navigation.h
+    src/opensplat.cpp src/opensplat.h src/trainer_process.cpp src/trainer_process.h
+    src/training_files.cpp src/training_files.h src/training_project.cpp
     src/document.cpp src/document.h src/reducer.cpp src/reducer.h src/splat_io.cpp src/splat_io.h
     src/work_directory.cpp src/work_directory.h src/display.cpp src/display.h
     src/render_job.cpp src/render_job.h)
 target_include_directories(viewer_core PUBLIC src)
 target_link_libraries(viewer_core PUBLIC hg::engine Threads::Threads)
+set(VIEWER_OPENSPLAT_DEFAULT "" CACHE FILEPATH "Optional local trainer fallback after VIEWER_OPENSPLAT and PATH")
+if(VIEWER_OPENSPLAT_DEFAULT)
+    target_compile_definitions(viewer_core PRIVATE VIEWER_OPENSPLAT_DEFAULT="${VIEWER_OPENSPLAT_DEFAULT}")
+endif()
 add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h)
 target_link_libraries(${viewer} PRIVATE viewer_core)
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
@@ -131,6 +137,15 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(train_smoke EXCLUDE_FROM_ALL tests/train_smoke.cpp)
+    target_link_libraries(train_smoke PRIVATE viewer_core)
+    set_target_properties(train_smoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
+    add_executable(training_tests tests/training_tests.cpp)
+    target_link_libraries(training_tests PRIVATE viewer_core)
+    add_dependencies(training_tests viewer_assets)
+    set_target_properties(training_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
+    add_test(NAME training COMMAND training_tests "${asset_dir}/samples/plant.hgs")
+    set_tests_properties(training PROPERTIES TIMEOUT 60)
     add_executable(viewer_tests tests/viewer_tests.cpp)
     target_link_libraries(viewer_tests PRIVATE viewer_core)
     add_dependencies(viewer_tests viewer_assets)

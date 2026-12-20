@@ -2,10 +2,25 @@
 
 #include "document.h"
 #include "display.h"
+#include <future>
 
 namespace viewer {
 
-enum class Action { none, open, sample, close, frame, reset, optimize, export_hgs, export_ply, quit };
+enum class Action { none, open, sample, close, frame, reset, optimize, export_hgs, export_ply, quit,
+    locate_trainer, project_folder, training_output, recover_output };
+
+struct TrainingDialog {
+    TrainingRequest request;
+    Trainer tool;
+    ProjectInfo project;
+    bool refresh = true, reprobe = true, details = false;
+    std::shared_ptr<std::atomic<bool>> cancel;
+    std::future<std::pair<Trainer, ProjectInfo>> check;
+
+    ~TrainingDialog() { if (cancel) *cancel = true; }
+    void update();
+    void draw(Document &doc, Action &action, float dpi, bool open);
+};
 
 struct Interface {
     void set_scale(float scale);
@@ -18,6 +33,7 @@ struct Interface {
     bool inspector = true;
     bool inertia = true;
     bool export_ply = false;
+    TrainingDialog training;
 };
 
 } // namespace viewer

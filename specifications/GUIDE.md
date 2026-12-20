@@ -39,6 +39,24 @@ The command returns a JSON result with absolute file paths. Open `manifest.json`
 | --- | --- | --- |
 | ![Houseplant in color](screenshots/plant-color.png) | ![Depth of the same view](screenshots/plant-depth.png) | ![Projected Gaussian size in the same view](screenshots/plant-size.png) |
 
+## Train a capture
+
+1. Choose **File → Train with OpenSplat…**. The viewer checks the local executable and shows its version. Use **Locate OpenSplat…** to select another installation. You can also set `VIEWER_OPENSPLAT` to an absolute path before launching the viewer.
+2. Select the **Project folder** containing a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. COLMAP text and binary models are supported at the root, in `sparse/` or in `sparse/0/`. Select the parent of `images/`. Photographs alone require a separate reconstruction step. For a folder with multiple formats, select the layout to use.
+3. Use **Save PLY as…** to choose a new file outside the project. Check the image and point counts. The viewer stages a private copy and never trains on an open capture.
+4. Choose **Quick check** for 2,000 iterations at half resolution and SH1, or **Defaults** for 30,000 iterations at original resolution and SH3. **Auto** lets OpenSplat select CUDA or MPS when available. Check the backend in the progress panel. **CPU** forces a slower CPU run. If memory runs out, increase **Image downscale** or lower **Gaussian budget**.
+5. Press **Start Training**. Keep navigating the current scene, open **Details** for the trainer log or choose **Cancel**. The application waits for a successful exit, verifies the PLY and builds a float preview before saving. Existing files are protected. If saving fails, use **Save As…** to retain verified output. Files above the import limits can only be saved unverified.
+
+The new capture opens as **Original**. With COLMAP and the original coordinates, **View → First training camera** recalls the first camera position, orientation and vertical field of view. The interactive camera accounts for COLMAP's image axes. It assumes a centered, undistorted lens and adapts to the window aspect ratio. **Frame All** includes distant splats, including sky and reflection artifacts. **Reset View** restores the standard viewer camera. **Center and rescale** changes the saved coordinates and disables this camera shortcut. The original OpenSplat PLY keeps its iteration comment. Use a new filename for derivatives.
+
+To reopen the PLY from the first camera, supply the original project folder explicitly. This reads the reconstruction without running OpenSplat. A plain file open still fits the entire capture. JSON render jobs keep the original viewer camera conventions.
+
+```powershell
+& ".\harfang-splat-viewer.exe" "D:\results\island.ply" --colmap-view "D:\captures\island"
+```
+
+See [OpenSplat integration](OPENSPLAT.md) for accepted files, import budgets and recovery behavior.
+
 ## Reduce your first capture
 
 1. Launch the viewer to open *Houseplant* by Marcel Padilla. For your own capture, drop a file on the window or choose **File → Open…**. Supported inputs include HGS2, binary little-endian Gaussian PLY, headerless 32-byte SPLAT and gzip SPZ v2/v3 without extensions.

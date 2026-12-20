@@ -132,4 +132,4 @@ Use an English setup wizard with a Start menu shortcut and an optional desktop s
 - [ ] Compare fixed views and an orbit around Houseplant (SH0) and Saari (SH3). Measure load time, reduction time, output size, memory use, and frame time on the same machine. Inspect silhouettes, holes, and view-dependent color changes.
 - [ ] Test read failures, a full disk, a write-protected destination, and closing the application during processing. Verify that the original files remain unchanged.
 
-**After version 1.0** — The [OpenSplat integration proposal](OPENSPLAT.md) covers training from a local reconstruction and opening the resulting Gaussian PLY in the viewer. Also evaluate batch processing, spatial cropping, and transforms baked into exports. Scene editing and the Forward AAA pipeline remain outside the initial scope.
+**Training** — The [OpenSplat integration](OPENSPLAT.md) trains from a local reconstruction and opens the resulting Gaussian PLY in the viewer. Future work includes batch processing, spatial cropping, and transforms baked into exports. Scene editing and the Forward AAA pipeline remain outside the initial scope.

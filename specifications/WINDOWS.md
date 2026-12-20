@@ -2,7 +2,19 @@
 
 **Target** · Visual Studio 2022, x64, C++14, Release, Direct3D 11. Use a Windows desktop with GPU compute support for rendering tests.
 
-**Verification so far** · On Apple Silicon, Zig 0.14.1 compiled the viewer and test translation units to AMD64 COFF objects using the Windows headers and the installed public HARFANG headers. The Windows manifest parses as XML. The multi-configuration build and relocated installation test passed on macOS with Metal. Linking with Windows SDK libraries, MSVC compilation, DX11 shader compilation and Windows desktop tests are still pending.
+**Verification so far** · Windows x64 Release was built with Visual Studio 2026 and the installed HARFANG 3.4.0 SDK. MSVC compilation, DX11 asset compilation, desktop rendering, relocation and the [OpenSplat training checks](OPENSPLAT.md) passed.
+
+For a local Windows build from the parent directory using Visual Studio 2026, the following commands use the same SDK packages described below. Omit the optional trainer fallback for a portable build. OpenSplat and its runtime libraries stay in their own directory.
+
+```powershell
+cmake -S harfang-splat-viewer -B build/splat-viewer-cmake -G "Visual Studio 18 2026" -A x64 `
+  -DCMAKE_CONFIGURATION_TYPES=Release -DBUILD_TESTING=ON -DVIEWER_GPU_TESTS=ON `
+  "-DCMAKE_INSTALL_PREFIX=$PWD/install/harfang-splat-viewer" `
+  "-DVIEWER_OPENSPLAT_DEFAULT=$PWD/install/opensplat/opensplat.exe"
+cmake --build build/splat-viewer-cmake --config Release --parallel
+ctest --test-dir build/splat-viewer-cmake -C Release --output-on-failure
+cmake --install build/splat-viewer-cmake --config Release --component viewer
+```
 
 ## Build from a published SDK
 

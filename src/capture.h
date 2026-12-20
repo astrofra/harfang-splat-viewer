@@ -14,6 +14,8 @@ struct Camera {
     Navigation motion;
     hg::Vec3 center = hg::Vec3::Zero;
     float radius = 1.f;
+    float fov = vertical_fov;
+    bool colmap_view = false;
 
     void frame(float aspect, bool reset_orientation);
     hg::ViewState view(float aspect) const;

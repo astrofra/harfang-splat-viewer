@@ -11,8 +11,12 @@ namespace viewer {
 
 void Camera::frame(float aspect, bool reset_orientation) {
     motion.reset();
+    if (reset_orientation) {
+        fov = vertical_fov;
+        colmap_view = false;
+    }
     // Fit the bounding sphere against the smaller of the horizontal and vertical FOVs.
-    const float half_angle = std::atan(std::tan(vertical_fov * 0.5f) * std::min(aspect, 1.f));
+    const float half_angle = std::atan(std::tan(fov * 0.5f) * std::min(aspect, 1.f));
     orbit.target = center;
     orbit.distance = 1.04f * radius / std::sin(half_angle);
     orbit.min_distance = radius * 0.01f;
@@ -22,9 +26,13 @@ void Camera::frame(float aspect, bool reset_orientation) {
 }
 
 hg::ViewState Camera::view(float aspect) const {
-    return hg::ComputePerspectiveViewState(orbit.ComputeWorld(), vertical_fov,
+    auto state = hg::ComputePerspectiveViewState(orbit.ComputeWorld(), fov,
         std::max(radius * 0.0005f, orbit.distance - 2.f * radius),
         orbit.distance + 4.f * radius, {aspect, 1.f});
+    // COLMAP has +Y down. Keep the view transform rigid and reverse the screen X axis
+    // after the 180-degree roll used to put the image upright.
+    if (colmap_view) state.proj.m[0][0] *= -1.f;
+    return state;
 }
 
 bool open_capture(std::unique_ptr<Capture> &active, const std::string &path, float aspect, std::string &error) {

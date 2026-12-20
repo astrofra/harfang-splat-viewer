@@ -34,7 +34,7 @@ using namespace viewer;
 const char title[] = "HARFANG Splat Viewer";
 
 struct Options {
-    std::string file, screenshot;
+    std::string file, screenshot, colmap_project;
     bool smoke = false, reduce = false;
 };
 
@@ -111,8 +111,9 @@ void navigate(Camera &camera, const hg::iRect &rect, bool active, float seconds,
         camera.motion.reset();
         return;
     }
-    camera.motion.update(camera.orbit, {x, y, io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h,
-        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]}, seconds, inertia, vertical_fov);
+    camera.motion.update(camera.orbit, {camera.colmap_view ? w - x : x, y,
+        camera.colmap_view ? -io.MouseDelta.x : io.MouseDelta.x, io.MouseDelta.y, io.MouseWheel, w, h,
+        io.MouseDown[0], io.MouseDown[1] || io.MouseDown[2]}, seconds, inertia, camera.fov);
 }
 
 std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
@@ -148,6 +149,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     Document doc(reducer_path(assets));
     const auto sample = hg::PathJoin(assets, "samples/plant.hgs");
     std::string pending = options.file.empty() ? sample : options.file;
+    auto pending_project = options.colmap_project;
     hg::SetWindowDropCallback(window, on_drop);
     hg::Mouse mouse;
     hg::Keyboard keyboard;
@@ -179,7 +181,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             dropped_file.clear();
         }
         if (!pending.empty()) {
-            doc.open(pending);
+            doc.open(pending, pending_project);
+            pending_project.clear();
             pending.clear();
         }
         const auto completed = doc.poll(float(w) / h);
@@ -212,7 +215,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         const auto &io = ImGui::GetIO();
         if (focused && !io.WantCaptureKeyboard) {
             if (!doc.busy() && (io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
-            if (doc.optimized && !io.KeyCtrl && !io.KeySuper && keyboard.Pressed(hg::K_C)) doc.show_result = !doc.show_result;
+            if (doc.optimized && !doc.training() && !io.KeyCtrl && !io.KeySuper && keyboard.Pressed(hg::K_C)) doc.show_result = !doc.show_result;
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
             if (keyboard.Pressed(hg::K_R)) action = Action::reset;
             if (keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
@@ -221,6 +224,37 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             std::string path;
             if (hg::OpenFileDialog("Open Gaussian Splat", {{"Gaussian splats", "*.hgs;*.ply;*.splat;*.spz"}}, path))
                 pending = path;
+        } else if (action == Action::locate_trainer) {
+            std::string file;
+#ifdef _WIN32
+            const std::string pattern = "*.exe";
+#else
+            const std::string pattern = "*";
+#endif
+            if (hg::OpenFileDialog("Locate OpenSplat", {{"OpenSplat", pattern}}, file)) {
+                ui.training.request.executable = file;
+                ui.training.refresh = ui.training.reprobe = true;
+            }
+        } else if (action == Action::project_folder) {
+            auto &r = ui.training.request;
+            std::string folder;
+            if (hg::OpenFolderDialog("Choose a reconstruction", folder, r.project)) {
+                r.project = folder;
+                r.layout = Layout::automatic;
+                r.destination = folder + "-opensplat.ply";
+                ui.training.refresh = ui.training.reprobe = true;
+            }
+        } else if (action == Action::training_output || action == Action::recover_output) {
+            auto &r = ui.training.request;
+            std::string file = r.destination.empty() ? "result.ply" : hg::CutFilePath(r.destination);
+            if (hg::SaveFileDialog("Save OpenSplat PLY", {{"Gaussian PLY", "*.ply"}}, file, hg::GetFilePath(r.destination))) {
+                if (!hg::HasFileExtension(hg::CutFilePath(file))) file += ".ply";
+                if (action == Action::recover_output) doc.save_recovered(file);
+                else {
+                    r.destination = file;
+                    ui.training.refresh = true;
+                }
+            }
         } else if (action == Action::sample) {
             pending = sample;
         } else if (action == Action::close) {
@@ -242,7 +276,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             const float aspect = float(hg::GetWidth(rect)) / hg::GetHeight(rect);
             auto &camera = doc.original->camera;
             if (doc.show_result) capture->splat.SetOpacity(doc.original->splat.GetOpacity());
-            if (loaded || action == Action::reset || action == Action::frame)
+            if (loaded && doc.has_training_view) doc.training_view();
+            else if (loaded || action == Action::reset || action == Action::frame)
                 camera.frame(aspect, action != Action::frame);
             if (options.smoke) {
                 const bool drag = frames == 6 || frames == 7;
@@ -323,15 +358,17 @@ int launch(const std::vector<std::string> &args) {
         if (arg == "--smoke") options.smoke = true;
         else if (arg == "--smoke-reduce") options.smoke = options.reduce = true;
         else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
+        else if (arg == "--colmap-view" && i + 1 < args.size()) options.colmap_project = args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
-            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
+            std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
                          "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n";
             return arg == "--help" ? 0 : 2;
         }
     }
     // Window initialization can switch the working directory to the app bundle.
-    for (auto *path : {&options.file, &options.screenshot})
+    if (!options.colmap_project.empty() && options.file.empty()) return 2;
+    for (auto *path : {&options.file, &options.screenshot, &options.colmap_project})
         if (!path->empty() && !hg::IsPathAbsolute(*path))
             *path = hg::PathJoin(hg::GetCurrentWorkingDirectory(), *path);
     const auto assets = asset_directory();

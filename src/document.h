@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture.h"
+#include "opensplat.h"
 
 namespace viewer {
 
@@ -12,7 +13,7 @@ struct Recipe {
     void set_percent(float percent, uint32_t available);
 };
 
-enum class Operation { idle, opening, optimizing, exporting };
+enum class Operation { idle, opening, optimizing, exporting, training, recovering };
 
 struct Job;
 
@@ -22,9 +23,19 @@ public:
     explicit Document(std::string reducer);
     ~Document();
 
-    void open(const std::string &path);
+    void open(const std::string &path, const std::string &colmap_project = {});
     void optimize();
     void export_as(const std::string &path);
+    void train(const TrainingRequest &request);
+    bool training() const;
+    TrainingStatus training_status() const;
+    void save_recovered(const std::string &file);
+    void discard_recovered();
+    std::string recovery_file() const;
+    bool unverified = false;
+    std::string training_summary;
+    bool has_training_view = false;
+    void training_view();
     void cancel();
     void close();
     Operation poll(float aspect);
@@ -43,7 +54,13 @@ public:
 private:
     std::string reducer;
     std::unique_ptr<Job> job;
-    void start(Operation operation, const std::string &file);
+    std::shared_ptr<WorkDirectory> recovery;
+    std::string recovery_project;
+    TrainingStatus last_training;
+    hg::TrackballController first_camera;
+    float first_fov = vertical_fov;
+    void launch(std::unique_ptr<Job> task);
+    void start(Operation operation, const std::string &file, const std::string &colmap_project = {});
 };
 
 } // namespace viewer

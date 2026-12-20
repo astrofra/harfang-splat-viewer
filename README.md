@@ -6,8 +6,11 @@
 
 *[Houseplant by Marcel Padilla](assets/NOTICE.txt), reduced from 113,648 to 50,000 splats.*
 
+**File → Train with OpenSplat…** [creates a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Training runs locally in a separate process. The viewer stays usable while it runs.
+
 ## Dependencies
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 3D C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gauss_simplify`
 - FFmpeg with libx264 for video export only
+- [OpenSplat](specifications/OPENSPLAT.md) with its own runtime libraries for training only
