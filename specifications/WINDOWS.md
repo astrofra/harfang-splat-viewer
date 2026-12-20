@@ -6,7 +6,18 @@
 
 ## Full Windows build with CUDA
 
-The `windows-x64-full` preset adds training to the application. Start with the three HARFANG packages below, Visual Studio 2022, Git, Ninja on `PATH`, CUDA Toolkit 13.0 and an NVIDIA driver compatible with CUDA 13. From the viewer repository run
+Install the three HARFANG packages below, Visual Studio with the x64 C++ tools, CMake 3.26 or newer, Git, Ninja on `PATH`, CUDA Toolkit 13.0 and an NVIDIA driver compatible with CUDA 13. For a full rebuild from the repository root, run
+
+```powershell
+.\rebuild.bat
+& "..\install\splat-workbench\splat-workbench.exe"
+```
+
+[`rebuild.bat`](../rebuild.bat) uses the Visual Studio generator selected by CMake. It cleans and rebuilds Release, runs CTest, then installs the application, assets, tools, DLLs and licenses. A failed build or test stops the script before installation. The script locates the workspace relative to its own directory and reuses the downloaded dependencies in `../build/splat-workbench-full/` or the existing `../build/splat-viewer-full/` tree.
+
+Set `HG_DIST` to select another HARFANG distribution or `INSTALL_DIR` to choose another installation root. Both default to `../install/`. The script adds `splat-workbench/` under the installation root. Use `BUILD_DIR` to select a build tree, `BUILD_JOBS` to limit parallel jobs or `VIEWER_GPU_TESTS=OFF` to skip windowed tests. The trainer still requires CUDA. For Visual Studio 2026 the script looks for the CUDA host compiler under `../deps/msvc-14.44/Contents/VC/Tools/MSVC/14.44.*`. Set `VIEWER_OPENSPLAT_MSVC_DIR` to override it.
+
+To package the application under `dist/` with Visual Studio 2022, use the `windows-x64-full` preset.
 
 ```powershell
 cmake --workflow --preset windows-x64-full

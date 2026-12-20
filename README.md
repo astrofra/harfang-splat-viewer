@@ -12,6 +12,10 @@ Press **V** to [fly through a capture](specifications/GUIDE.md#fly-through-a-cap
 
 The [training CLI for AI agents](documentation/Splat-Workbench.md#training-jobs) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
 
+## Rebuild on Windows
+
+Run [`rebuild.bat`](rebuild.bat) for a clean x64 Release build with OpenSplat and CUDA. The script runs the tests and installs the complete app in `../install/splat-workbench/` beside the HARFANG packages. See the [Windows build guide](specifications/WINDOWS.md#full-windows-build-with-cuda) for prerequisites and path overrides.
+
 ## Dependencies
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
