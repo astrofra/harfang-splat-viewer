@@ -69,7 +69,7 @@ std::string find_executable(const TrainingRequest &r, bool &bundled) {
 #else
     const char delimiter = ':';
     const char *name = "opensplat";
-    const char *relative = "../Helpers/opensplat";
+    const char *relative = "../Helpers/OpenSplat.app/Contents/MacOS/opensplat";
 #endif
     const auto app = application_directory();
     if (!app.empty()) {
@@ -78,6 +78,11 @@ std::string find_executable(const TrainingRequest &r, bool &bundled) {
             bundled = true;
             return candidate;
         }
+#ifdef __APPLE__
+        // Keep accepting a manually installed helper from earlier builds.
+        const auto standalone = hg::PathJoin(app, "../Helpers/opensplat");
+        if (hg::IsFile(standalone.c_str())) return standalone;
+#endif
     }
     std::istringstream paths(environment("PATH"));
     const auto root = r.project.empty() ? "" : resolved_path(r.project);
@@ -134,7 +139,7 @@ Trainer probe_trainer(const TrainingRequest &r, const std::atomic<bool> &cancel)
         const auto directory = hg::GetFilePath(tool.path);
         auto probe = [&](const char *arg) {
             std::string text;
-            // Loading the CUDA DLLs for the first time can be slow on a busy disk.
+            // Loading the bundled runtime for the first time can be slow on a busy disk.
             const auto code = trainer_process(tool.path, {arg}, directory, cancel, tool.bundled ? 30 : 10,
                 [&](const char *data, size_t n) { append_log(text, data, n); });
             if (code || text.empty()) throw std::runtime_error(std::string(arg) + " failed (exit " +

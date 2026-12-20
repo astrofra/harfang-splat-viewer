@@ -1,16 +1,38 @@
-# Keep Torch, OpenCV, CUDA and the trainer's C++ standard out of viewer_core.
-if(NOT WIN32 OR NOT MSVC)
-    message(FATAL_ERROR "The bundled CUDA trainer currently requires Windows x64 and MSVC.")
-endif()
+# Keep Torch, OpenCV, GPU dependencies and the trainer's C++ standard out of viewer_core.
 include(ExternalProject)
 find_program(opensplat_ninja ninja REQUIRED)
+set(VIEWER_OPENSPLAT_SOURCE_DIR "" CACHE PATH "Local OpenSplat sources instead of the pinned Git checkout")
+set(VIEWER_OPENSPLAT_DOWNLOAD_DIR "${CMAKE_BINARY_DIR}/downloads" CACHE PATH "Cache for trainer dependency archives")
+set(VIEWER_OPENSPLAT_JOBS 3 CACHE STRING "Maximum parallel OpenSplat compiler jobs")
+set(deps "${CMAKE_BINARY_DIR}/_deps")
+set(source "${VIEWER_OPENSPLAT_SOURCE_DIR}")
+set(fetch)
+if(NOT source)
+    set(source "${deps}/opensplat-src")
+    set(fetch GIT_REPOSITORY https://github.com/WebODM/OpenSplat.git
+        GIT_TAG 2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4
+        GIT_SUBMODULES "" UPDATE_DISCONNECTED TRUE)
+endif()
+set(binary "${deps}/opensplat-build")
+file(MAKE_DIRECTORY "${VIEWER_OPENSPLAT_DOWNLOAD_DIR}")
+function(trainer_download file url sha)
+    file(DOWNLOAD "${url}" "${VIEWER_OPENSPLAT_DOWNLOAD_DIR}/${file}"
+        EXPECTED_HASH SHA256=${sha} TLS_VERIFY ON SHOW_PROGRESS)
+endfunction()
+trainer_download(libtorch-2.10.0-LICENSE.txt
+    "https://raw.githubusercontent.com/pytorch/pytorch/449b1768410104d3ed79d3bcfe4ba1d65c7f22c0/LICENSE"
+    bd018feef8825e88181c84eb7e3aa4eafb8f08a20d9fd6ef948569610c4a3e43)
+if(APPLE)
+    include("${CMAKE_CURRENT_LIST_DIR}/OpenSplatMac.cmake")
+    return()
+endif()
+if(NOT WIN32 OR NOT MSVC)
+    message(FATAL_ERROR "The bundled CUDA trainer requires Windows x64 and MSVC.")
+endif()
 find_package(CUDAToolkit 13.0 REQUIRED)
 get_filename_component(cuda_dir "${CUDAToolkit_BIN_DIR}" DIRECTORY)
 set(VIEWER_OPENSPLAT_ARCH "" CACHE STRING "CUDA compute capability without a dot (default: first NVIDIA GPU)")
 set(VIEWER_OPENSPLAT_MSVC_DIR "" CACHE PATH "Optional CUDA-compatible VC/Tools/MSVC/<version> directory")
-set(VIEWER_OPENSPLAT_SOURCE_DIR "" CACHE PATH "Local OpenSplat sources instead of the pinned Git checkout")
-set(VIEWER_OPENSPLAT_DOWNLOAD_DIR "${CMAKE_BINARY_DIR}/downloads" CACHE PATH "Cache for trainer dependency archives")
-set(VIEWER_OPENSPLAT_JOBS 3 CACHE STRING "Maximum parallel OpenSplat compiler jobs")
 if(VIEWER_OPENSPLAT_MSVC_DIR AND NOT EXISTS "${VIEWER_OPENSPLAT_MSVC_DIR}/bin/Hostx64/x64/cl.exe")
     message(FATAL_ERROR "Invalid VIEWER_OPENSPLAT_MSVC_DIR: ${VIEWER_OPENSPLAT_MSVC_DIR}")
 endif()
@@ -26,13 +48,6 @@ if(NOT arch MATCHES "^[0-9][0-9][0-9]?$")
 endif()
 message(STATUS "Bundling OpenSplat with CUDA sm_${arch}")
 
-set(deps "${CMAKE_BINARY_DIR}/_deps")
-file(MAKE_DIRECTORY "${VIEWER_OPENSPLAT_DOWNLOAD_DIR}")
-function(trainer_download file url sha)
-    file(DOWNLOAD "${url}" "${VIEWER_OPENSPLAT_DOWNLOAD_DIR}/${file}"
-        EXPECTED_HASH SHA256=${sha} TLS_VERIFY ON SHOW_PROGRESS)
-endfunction()
-
 set(torch "${deps}/libtorch-2.10.0-cu130/libtorch")
 if(NOT EXISTS "${torch}/share/cmake/Torch/TorchConfig.cmake")
     message(STATUS "Preparing LibTorch 2.10.0 for CUDA 13.0")
@@ -42,9 +57,6 @@ if(NOT EXISTS "${torch}/share/cmake/Torch/TorchConfig.cmake")
     file(ARCHIVE_EXTRACT INPUT "${VIEWER_OPENSPLAT_DOWNLOAD_DIR}/libtorch-cu130.zip"
         DESTINATION "${deps}/libtorch-2.10.0-cu130")
 endif()
-trainer_download(libtorch-2.10.0-LICENSE.txt
-    "https://raw.githubusercontent.com/pytorch/pytorch/449b1768410104d3ed79d3bcfe4ba1d65c7f22c0/LICENSE"
-    bd018feef8825e88181c84eb7e3aa4eafb8f08a20d9fd6ef948569610c4a3e43)
 set(cv "${deps}/opencv-4.11.0/opencv/build")
 if(NOT EXISTS "${cv}/x64/vc16/lib/OpenCVConfig.cmake")
     message(STATUS "Preparing OpenCV 4.11.0")
@@ -55,15 +67,6 @@ if(NOT EXISTS "${cv}/x64/vc16/lib/OpenCVConfig.cmake")
         DESTINATION "${deps}/opencv-4.11.0" PATTERNS "opencv/build/*")
 endif()
 
-set(source "${VIEWER_OPENSPLAT_SOURCE_DIR}")
-set(fetch)
-if(NOT source)
-    set(source "${deps}/opensplat-src")
-    set(fetch GIT_REPOSITORY https://github.com/WebODM/OpenSplat.git
-        GIT_TAG 2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4
-        GIT_SUBMODULES "" UPDATE_DISCONNECTED TRUE)
-endif()
-set(binary "${deps}/opensplat-build")
 set(launcher "${CMAKE_COMMAND}" "-Dmsvc=${VIEWER_OPENSPLAT_MSVC_DIR}"
     "-Darch=${arch}" "-Dninja=${opensplat_ninja}" "-Dcuda=${cuda_dir}"
     "-Dtorch=${torch}" "-Dcv=${cv}" "-Djobs=${VIEWER_OPENSPLAT_JOBS}" "-Dsource=${source}")

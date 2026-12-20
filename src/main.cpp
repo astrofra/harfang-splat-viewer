@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "opensplat.h"
 #include "render_job.h"
 #include "work_directory.h"
 
@@ -343,6 +344,22 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
 }
 
 int launch(const std::vector<std::string> &args) {
+    if (args.size() == 1 && args[0] == "--check-bundled-trainer") {
+        std::atomic<bool> stop{false};
+        const auto tool = probe_trainer({}, stop);
+        if (!tool.bundled || !tool.error.empty()) {
+            std::cerr << "Bundled OpenSplat probe failed: " << tool.path << " " << tool.error << "\n";
+            return 1;
+        }
+        try {
+            check_options(tool, {});
+        } catch (const std::exception &error) {
+            std::cerr << error.what() << "\n";
+            return 1;
+        }
+        std::cout << tool.path << " " << tool.version << "\n";
+        return 0;
+    }
     if (!args.empty() && args[0].find("--render") == 0)
         return render_cli(args, asset_directory());
     Options options;
@@ -355,7 +372,8 @@ int launch(const std::vector<std::string> &args) {
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
             std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
-                         "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n";
+                         "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n"
+                         "       harfang-splat-viewer --check-bundled-trainer\n";
             return arg == "--help" ? 0 : 2;
         }
     }
@@ -399,7 +417,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     for (int i = 1; i < count; ++i) args.push_back(hg::wchar_to_utf8(wide[i]));
     LocalFree(wide);
     // Keep pipes supplied by a caller such as Codex. GUI executables may lack a console.
-    if (!args.empty() && (args[0].find("--render") == 0 || args[0] == "--help") && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    if (!args.empty() && (args[0].find("--render") == 0 || args[0] == "--help" ||
+            args[0] == "--check-bundled-trainer") && AttachConsole(ATTACH_PARENT_PROCESS)) {
         if (_fileno(stdin) < 0) std::freopen("CONIN$", "r", stdin);
         if (_fileno(stdout) < 0) std::freopen("CONOUT$", "w", stdout);
         if (_fileno(stderr) < 0) std::freopen("CONOUT$", "w", stderr);

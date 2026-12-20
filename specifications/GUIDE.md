@@ -41,7 +41,7 @@ The command returns a JSON result with absolute file paths. Open `manifest.json`
 
 ## Train a capture
 
-1. Choose **File → Create Gaussian Splat…**. The full Windows build includes the training engine. To use a different executable, expand **Training engine** and choose **Locate OpenSplat…**, or set `VIEWER_OPENSPLAT` to an absolute path before launch.
+1. Choose **File → Create Gaussian Splat…**. Full builds on Apple Silicon and Windows include the training engine. To use a different executable, expand **Training engine** and choose **Locate OpenSplat…**, or set `VIEWER_OPENSPLAT` to an absolute path before launch.
 2. Select the **Project folder** containing a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. COLMAP text and binary models are supported at the root, in `sparse/` or in `sparse/0/`. Select the parent of `images/`. Photographs alone require a separate reconstruction step. For a folder with multiple formats, select the layout to use.
 3. Use **Save PLY as…** to choose a new file outside the project. Check the image and point counts. The viewer trains on a temporary working copy of the reconstruction. It removes the copy after training and leaves the source images and camera files unchanged.
 4. Choose **Quick check** for 2,000 iterations at half resolution and SH1, or **Defaults** for 30,000 iterations at original resolution and SH3. **Auto** lets OpenSplat select CUDA or MPS when available. Check the backend in the progress panel. **CPU** forces a slower CPU run. If memory runs out, increase **Image downscale** or lower **Gaussian budget**.
@@ -118,6 +118,30 @@ open "dist/dev/HARFANG Splat Viewer.app"
 
 The `viewer_assets` target stages the shader sources and project assets in `build/asset_input`, runs `assetc`, then copies the runtime files into the app. The `viewer_reducer` target stages the standalone GaussSimplify executable, OpenMP runtime and third-party notices. The installed bundle also includes the compiled shaders, font, sample and SDK runtime libraries. It runs independently of the SDK and the build directory.
 
+### Full build on Apple Silicon
+
+Use a native arm64 shell on macOS 14 or newer with the three matching HARFANG packages above, Git, Python 3, CMake 3.26+, Ninja and Xcode. Select Xcode as the developer directory. Check `xcrun -sdk macosx metal --version`. If Xcode reports that the Metal toolchain is missing, install it with `xcodebuild -downloadComponent MetalToolchain`.
+
+```sh
+./rebuild.sh --full
+open "dist/dev/HARFANG Splat Viewer.app"
+```
+
+This builds the app from scratch and replaces the development copy after the tests pass. The first run downloads OpenSplat, LibTorch and OpenCV. Subsequent runs reuse verified archives in `build/downloads/`. Set `VIEWER_OPENSPLAT_JOBS` to adjust the parallel compiler jobs (default 3). For a machine without a graphical session, `./rebuild.sh --full --no-gpu` compiles the Metal kernels and exercises training on CPU. Keep using `./rebuild.sh` for the lightweight build.
+
+For incremental builds, use the preset instead. Run from the viewer repository.
+
+```sh
+cmake --workflow --preset macos-arm64-full
+cmake --install build/macos-arm64-full --component viewer
+```
+
+**File → Create Gaussian Splat…** should show the included engine. Leave **Device** on **Auto** and check for **MPS** in the progress panel. The [installation test](../cmake/CheckInstalled.cmake) relocates the app, checks the worker signature, trains on a tiny synthetic reconstruction and checks the resulting PLY. With GPU tests enabled, it also requires the worker to load its bundled Metal library on MPS. To check discovery and command-line compatibility without training, run
+
+```sh
+env -u VIEWER_OPENSPLAT "dist/dev/HARFANG Splat Viewer.app/Contents/MacOS/HARFANG Splat Viewer" --check-bundled-trainer
+```
+
 ## Notarize a macOS release
 
 [notarize.sh](../notarize.sh) works on a copy of the app in `dist/dev/`. It requires Xcode's command-line tools, a Developer ID Application certificate with its private key and a `notarytool` Keychain profile. It selects the only valid Developer ID Application identity and defaults to the existing `martian-melodies-notary` profile. Set `IDENTITY` to the full certificate name when several are available, or `NOTARY_PROFILE` to use another profile.
@@ -132,7 +156,7 @@ This optional check queries Apple to verify access, signs a temporary copy witho
 ./notarize.sh
 ```
 
-The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
+For full builds the script signs OpenSplat’s libraries and helper bundle before signing the viewer. It repeats the worker probe on the extracted ZIP. The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
 
 The verified app, versioned ZIP and SHA-256 checksum go in `dist/`. The signed submission, Apple log and any replaced release files stay under `build/notarization/<submission-id>/`. If waiting is interrupted, keep that directory and run `./notarize.sh --resume <submission-id>` with the ID printed by the script. This reuses the signed copy without another upload.
 

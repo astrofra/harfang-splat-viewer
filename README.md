@@ -6,11 +6,11 @@
 
 *[Houseplant by Marcel Padilla](assets/NOTICE.txt), reduced from 113,648 to 50,000 splats.*
 
-**File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. The [full Windows build](specifications/WINDOWS.md#full-windows-build-with-cuda) includes OpenSplat and its CUDA runtime. The viewer stays responsive during training.
+**File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Full builds include OpenSplat with [Metal on Apple Silicon](specifications/GUIDE.md#full-build-on-apple-silicon) or [CUDA on Windows](specifications/WINDOWS.md#full-windows-build-with-cuda). The viewer stays responsive during training.
 
 ## Dependencies
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 3D C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gauss_simplify`
 - FFmpeg with libx264 for video export only
-- [OpenSplat](specifications/OPENSPLAT.md) for training, included with `windows-x64-full` or supplied separately with the lightweight build
+- [OpenSplat](specifications/OPENSPLAT.md) for training, included with `macos-arm64-full` and `windows-x64-full` or supplied separately with the lightweight build

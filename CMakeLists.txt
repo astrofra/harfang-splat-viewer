@@ -56,7 +56,7 @@ endif()
 
 include(cmake/Assets.cmake)
 include(cmake/Reducer.cmake)
-option(VIEWER_BUNDLE_OPENSPLAT "Build and install OpenSplat with its Windows CUDA runtime" OFF)
+option(VIEWER_BUNDLE_OPENSPLAT "Build and install OpenSplat with CUDA on Windows or Metal on Apple Silicon" OFF)
 if(VIEWER_BUNDLE_OPENSPLAT)
     include(cmake/OpenSplat.cmake)
 endif()
@@ -179,6 +179,9 @@ if(BUILD_TESTING)
         set_tests_properties(forward_smoke PROPERTIES TIMEOUT 45)
     endif()
     find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(APPLE AND VIEWER_BUNDLE_OPENSPLAT AND NOT Python3_Interpreter_FOUND)
+        message(FATAL_ERROR "The installed Metal training test requires Python 3.")
+    endif()
     if(Python3_Interpreter_FOUND)
         add_test(NAME render_jobs COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_jobs.py"
             "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
@@ -188,7 +191,7 @@ if(BUILD_TESTING)
         "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"
         "-Dname=$<TARGET_FILE_NAME:${viewer}>" "-Dgpu=${VIEWER_GPU_TESTS}"
         "-Ddlls=${runtime_files}" "-Dproducts=${products}"
-        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" "-Dprobe=$<TARGET_FILE:training_tests>"
+        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" "-Dpython=${Python3_EXECUTABLE}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstalled.cmake")
-    set_tests_properties(installed_viewer PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    set_tests_properties(installed_viewer PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
 endif()

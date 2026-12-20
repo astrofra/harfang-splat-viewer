@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sign a private copy of the development build and publish only verified releases.
+# Sign a temporary working copy of the development build and publish only verified releases.
 set -euo pipefail
 export LC_ALL=C
 
@@ -75,6 +75,7 @@ version="$(plutil -extract CFBundleShortVersionString raw "$plist")"
 [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || die "Invalid app version."
 binary="$contents/MacOS/$name"
 helper="$contents/Helpers/gauss_simplify"
+trainer="$contents/Helpers/OpenSplat.app"
 [[ -x "$binary" ]] || die "Missing viewer executable."
 arch="$(lipo -archs "$binary")"
 case "$arch" in
@@ -91,6 +92,14 @@ if [[ -z "$id" ]]; then
     timestamp=--timestamp
     if (( check )); then timestamp=--timestamp=none; fi
     # Sign dependencies first. The bundle signature covers its main executable.
+    if [[ -d "$trainer" ]]; then
+        [[ -x "$trainer/Contents/MacOS/opensplat" && -s "$trainer/Contents/Resources/default.metallib" ]] ||
+            die "Incomplete OpenSplat helper. Run ./rebuild.sh --full."
+        for item in "$trainer"/Contents/Frameworks/*.dylib "$trainer"; do
+            codesign --force "$timestamp" --options runtime --sign "$identity" "$item"
+        done
+        codesign --verify --deep --strict "$trainer"
+    fi
     for item in "$contents"/Frameworks/*.dylib "$contents"/Helpers/*.dylib "$helper" "$app"; do
         codesign --force "$timestamp" --options runtime --sign "$identity" "$item"
     done
@@ -128,6 +137,9 @@ cd "$out"
 shasum -a 256 "$zip" >"$zip.sha256"
 ditto -x -k "$zip" .
 codesign --verify --deep --strict "$bundle"
+if [[ -d "$bundle/Contents/Helpers/OpenSplat.app" ]]; then
+    env -u VIEWER_OPENSPLAT "./$bundle/Contents/MacOS/$name" --check-bundled-trainer
+fi
 if (( ! check )); then
     xcrun stapler validate "$bundle"
     spctl --assess --type execute --verbose=4 "$bundle"

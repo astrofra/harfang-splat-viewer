@@ -22,6 +22,21 @@
       "binaryDir": "${sourceDir}/build/windows-x64-full",
       "installDir": "${sourceDir}/dist/windows-x64-full",
       "cacheVariables": { "VIEWER_BUNDLE_OPENSPLAT": true }
+    },
+    {
+      "name": "macos-arm64-full",
+      "displayName": "macOS Apple Silicon · Metal + OpenSplat MPS · Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-arm64-full",
+      "installDir": "${sourceDir}/dist/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "BUILD_TESTING": true,
+        "VIEWER_GPU_TESTS": true,
+        "VIEWER_BUNDLE_OPENSPLAT": true,
+        "VIEWER_OPENSPLAT_DOWNLOAD_DIR": "${sourceDir}/build/downloads"
+      }
     }
   ],
   "buildPresets": [
@@ -34,6 +49,10 @@
       "name": "windows-x64-full",
       "inherits": "windows-x64",
       "configurePreset": "windows-x64-full"
+    },
+    {
+      "name": "macos-arm64-full",
+      "configurePreset": "macos-arm64-full"
     }
   ],
   "testPresets": [
@@ -48,6 +67,12 @@
       "name": "windows-x64-full",
       "inherits": "windows-x64",
       "configurePreset": "windows-x64-full"
+    },
+    {
+      "name": "macos-arm64-full",
+      "configurePreset": "macos-arm64-full",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
     }
   ],
   "workflowPresets": [
@@ -65,6 +90,14 @@
         { "type": "configure", "name": "windows-x64-full" },
         { "type": "build", "name": "windows-x64-full" },
         { "type": "test", "name": "windows-x64-full" }
+      ]
+    },
+    {
+      "name": "macos-arm64-full",
+      "steps": [
+        { "type": "configure", "name": "macos-arm64-full" },
+        { "type": "build", "name": "macos-arm64-full" },
+        { "type": "test", "name": "macos-arm64-full" }
       ]
     }
   ]

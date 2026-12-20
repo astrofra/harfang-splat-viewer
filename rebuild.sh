@@ -5,16 +5,22 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 app="HARFANG Splat Viewer.app"
 gpu="${VIEWER_GPU_TESTS:-ON}"
+full=OFF
 
-case "${1:-}" in
+while [[ $# -gt 0 ]]; do
+    case "$1" in
     --help|-h)
-        echo "Usage: ./rebuild.sh [--no-gpu]"
+        echo "Usage: ./rebuild.sh [--full] [--no-gpu]"
         echo "Build Release, run CTest and install dist/dev/$app."
+        echo "Use --full to include OpenSplat with Metal on Apple Silicon."
         echo "Set HG_DIST to override ../install. Use --no-gpu without a graphical session."
         exit 0 ;;
-    --no-gpu) gpu=OFF; shift ;;
-esac
-[[ $# == 0 ]] || { echo "Unknown argument. See ./rebuild.sh --help." >&2; exit 2; }
+    --no-gpu) gpu=OFF ;;
+    --full) full=ON ;;
+    *) echo "Unknown argument. See ./rebuild.sh --help." >&2; exit 2 ;;
+    esac
+    shift
+done
 [[ "$(uname -s)" == Darwin ]] || { echo "This script requires macOS." >&2; exit 1; }
 for tool in cmake ninja ctest; do
     command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }
@@ -37,7 +43,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+options=("-DVIEWER_BUNDLE_OPENSPLAT=$full")
+if [[ "$full" == ON ]]; then
+    options+=("-DVIEWER_OPENSPLAT_DOWNLOAD_DIR=${VIEWER_OPENSPLAT_DOWNLOAD_DIR:-$root/build/downloads}"
+        "-DVIEWER_OPENSPLAT_SOURCE_DIR=${VIEWER_OPENSPLAT_SOURCE_DIR:-}"
+        "-DVIEWER_OPENSPLAT_JOBS=${VIEWER_OPENSPLAT_JOBS:-3}")
+fi
 cmake -S "$root" -B "$work" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    "${options[@]}" \
     -DBUILD_TESTING=ON -DVIEWER_GPU_TESTS="$gpu" \
     -DHG_DIST="${HG_DIST:-$root/../install}" \
     -DHG_CPPSDK_PATH="${HG_CPPSDK_PATH:-}" \

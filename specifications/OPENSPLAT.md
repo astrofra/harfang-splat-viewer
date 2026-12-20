@@ -1,6 +1,6 @@
 # Train a Gaussian splat with OpenSplat
 
-**Status** · **File → Create Gaussian Splat…** opens the [training dialog](GUIDE.md#train-a-capture). The [full Windows build](WINDOWS.md#full-windows-build-with-cuda) builds and installs OpenSplat alongside the viewer. The lightweight build can use a separate executable.
+**Status** · **File → Create Gaussian Splat…** opens the [training dialog](GUIDE.md#train-a-capture). Full builds for [Apple Silicon](GUIDE.md#full-build-on-apple-silicon) and [Windows](WINDOWS.md#full-windows-build-with-cuda) include OpenSplat. The lightweight build can use a separate executable.
 
 Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as a local worker process. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer. The renderer, shader package and `--render` job format stay unchanged.
 
@@ -54,7 +54,7 @@ Check free space for staged inputs, the estimated PLY and temporary HGS2 on thei
 
 Use the [OpenSplat 1.2.2 command line at revision `2b90bb4`](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensplat.cpp#L22-L113) as the reference. Resolve the session's explicit selection, then an absolute `VIEWER_OPENSPLAT` override, the included engine relative to the application, and finally `opensplat` or `opensplat.exe` on `PATH`. Lightweight builds may specify `VIEWER_OPENSPLAT_DEFAULT` as a final absolute fallback. Skip relative search entries and the project directory. Show an invalid explicit path instead of silently choosing another executable.
 
-Probe `--version` and `--help` off the UI thread with a timeout of 30 seconds per probe for the included CUDA runtime and 10 seconds for external executables. Accept a git suffix in the version. Check the flags required by the selected settings, since builds can differ. Report missing libraries, unavailable options and launch errors in the training dialog. Ordinary viewer startup and use must work without the tool.
+Probe `--version` and `--help` off the UI thread with a timeout of 30 seconds per probe for the included engine and 10 seconds for external executables. Accept a git suffix in the version. Check the flags required by the selected settings, since builds can differ. Report missing libraries, unavailable options and launch errors in the training dialog. Ordinary viewer startup and use must work without the tool.
 
 | Control | Viewer default | Mapping and validation |
 | --- | --- | --- |
@@ -72,13 +72,17 @@ The default invocation below runs inside the temporary working directory. Always
 opensplat project -o result.ply -n 30000 -d 1 --sh-degree 3 --max-gaussians 1000000
 ```
 
-The [CMake integration](../cmake/OpenSplat.cmake) uses a separate build tree for the trainer. The viewer stays C++14 and uses Direct3D 11 on Windows or Metal on macOS. LibTorch, OpenCV and CUDA stay beside the trainer in `tools/opensplat/`. The lightweight build works offline with just the [HARFANG packages](INTEGRATION_SDK.md). On macOS, supply an external MPS or CPU build.
+The [CMake integration](../cmake/OpenSplat.cmake) uses a separate build tree for the trainer. The viewer stays C++14 and uses Direct3D 11 on Windows or Metal on macOS. On Windows, LibTorch, OpenCV and CUDA stay beside the trainer in `tools/opensplat/`. The lightweight build works offline with just the [HARFANG packages](INTEGRATION_SDK.md).
+
+On Apple Silicon, [CMake](../cmake/OpenSplatMac.cmake) builds OpenSplat and the `gsplat_metal` target with the pinned arm64 LibTorch 2.10.0 and static OpenCV 4.11. The helper is a background app inside `Contents/Helpers/OpenSplat.app`. Its own `Contents/MacOS/opensplat` loads libraries from `Contents/Frameworks` and resolves `Contents/Resources/default.metallib` via [NSBundle](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/rasterizer/gsplat-metal/gsplat_metal.mm#L60-L76). The [staging script](../cmake/StageOpenSplatMac.cmake) removes absolute build paths from the copied libraries, redirects OpenMP to the helper's own copy, checks dependencies and applies an ad hoc signature. The full Apple Silicon build targets macOS 14+ because the pinned OpenMP binary requires it.
+
+To build offline, set `VIEWER_OPENSPLAT_SOURCE_DIR` to a checkout of the pinned revision and `VIEWER_OPENSPLAT_DOWNLOAD_DIR` to a populated cache. The Mac cache contains `libtorch-macos-arm64-2.10.0.zip`, `libtorch-2.10.0-LICENSE.txt`, `OpenMP-LICENSE.txt` and `opencv-4.11.0.tar.gz`.
 
 ### Licensing and distribution
 
 The [viewer](../LICENSE) uses GPLv3 and [OpenSplat](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/LICENSE.txt) uses AGPLv3. They communicate through command-line arguments, logs and project/PLY files. Sections 5 and 13 address independent programs shipped together and GPLv3/AGPLv3 combinations respectively.
 
-The full build is for local use. It stages upstream notices under `licenses/OpenSplat/`. Before publishing binaries, provide the corresponding sources and build scripts for the covered versions under section 6, check third-party notices and verify redistribution rights for each bundled library. Review the [CUDA 13.0 agreement and component list](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html) and the [cuDNN 9.12 agreement](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.12.0/reference/eula.html) separately, including their restrictions on open source licensing. The install step alone does not establish redistribution rights.
+The full build is for local use. It stages upstream notices under `licenses/OpenSplat/`. Before publishing binaries, provide the corresponding sources and build scripts for the covered versions under section 6, check third-party notices and verify redistribution rights for each bundled library. For Windows, review the [CUDA 13.0 agreement and component list](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html) and the [cuDNN 9.12 agreement](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.12.0/reference/eula.html) separately, including their restrictions on open source licensing. The install step alone does not establish redistribution rights.
 
 ## Execution and cancellation
 
@@ -119,7 +123,7 @@ If verification succeeded but preview creation or publication failed, retain the
 | 3 · Real training | On each target platform run the quick check below on a small known reconstruction. Record trainer version, device, elapsed time, peak memory, count, SH and PLY size. Test paths with spaces and accents, failure to allocate GPU memory and a CPU run. Confirm a read-only project and its parent stay unchanged. |
 | 4 · Viewer regression | Reopen the saved PLY after restarting without OpenSplat. Compare fixed views, asymmetric landmarks, colors and bounds against a direct open of the trainer output. Optimize, compare with **C**, export HGS2 and PLY, then reopen both. Verify the original PLY is byte-identical to the trainer output. |
 
-**Integrated check** · CTest runs `training` with a fake trainer and no GPU requirement. Build the optional `train_smoke` target with tests enabled to exercise the same document worker with real data. Use `-` for automatic engine detection or pass an absolute path to the executable, followed by absolute paths to the project and a new PLY. The full build also tests the included engine after relocating the installation with only the Windows system directory on `PATH`. Append `full` for the defaults or `cpu` for a three-step CPU test. Without either argument it runs the quick preset. This developer executable is excluded from installation.
+**Integrated check** · CTest runs `training` with a fake trainer and no GPU requirement. Build the optional `train_smoke` target with tests enabled to exercise the same document worker with real data. Use `-` for automatic engine detection or pass an absolute path to the executable, followed by absolute paths to the project and a new PLY. For the macOS command-line test outside the app, pass the helper path explicitly. Full builds exercise the relocated viewer with a system-only `PATH` and run [two training iterations](../tests/bundled_training.py) with Python 3 on synthetic COLMAP data. Append `full` for the defaults or `cpu` for a three-step CPU test. Without either argument it runs the quick preset. This developer executable is excluded from installation.
 
 **Manual quick check.** In a fresh directory, place a copy of a prepared reconstruction in `project/`, for example the extracted Banana dataset from the [upstream run instructions](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/README.md#run). Set `VIEWER_OPENSPLAT` and `viewer` to absolute executable paths. This exercises file exchange independently of the UI.
 
