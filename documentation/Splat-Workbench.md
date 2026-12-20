@@ -1,6 +1,6 @@
 # Splat Workbench for AI agents
 
-Splat Workbench 0.4.0 · Render format 1 · Training format 1 · [Illustrated guide](https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.pdf)
+Splat Workbench 0.4.0 · Render format 1 · Training format 1 · [Illustrated guide](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
@@ -78,7 +78,7 @@ Compare modes at the **same camera and clipping range**. In the first job, depth
 
 ### Reframe or compare
 
-For a closer look, choose a pixel in the original PNG, counting from (0, 0) at the top left. Convert coordinates back to full resolution if your preview was scaled. This example targets the pot rim in the sample's side view. The repository's [Python helper](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/refocus.py) writes a new job and keeps the camera eye fixed. Add `--frame N` to select a sequence or video frame.
+For a closer look, choose a pixel in the original PNG, counting from (0, 0) at the top left. Convert coordinates back to full resolution if your preview was scaled. This example targets the pot rim in the sample's side view. The repository's [Python helper](https://github.com/astrofra/splat-workbench/blob/main/examples/refocus.py) writes a new job and keeps the camera eye fixed. Add `--frame N` to select a sequence or video frame.
 
 ```sh
 python3 examples/refocus.py "$work/images/manifest.json" side 489 473 "$work/detail" --fov 22 > "$work/detail.json"
@@ -123,7 +123,7 @@ Save this object as `$work/motion.json` and run `"$viewer" --render "$work/motio
 
 Use increasing keyframes from 0 through `frames - 1` with one camera model. Yaw is unwrapped. The job limit is 100,000 frames at 1–120 fps. Video requires even dimensions and FFmpeg with libx264 on `PATH` or an absolute executable path in `VIEWER_FFMPEG`. Verify the frame count and duration before delivery.
 
-For more detail, see the [full render contract](https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md), [supported file variants](https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/ROADMAP.md#file-formats-in-version-10), [build guide](https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/GUIDE.md#build-on-macos) and [desktop controls](https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/GUIDE.md#controls).
+For more detail, see the [full render contract](https://github.com/astrofra/splat-workbench/blob/main/specifications/RENDER_JOBS.md), [supported file variants](https://github.com/astrofra/splat-workbench/blob/main/specifications/ROADMAP.md#file-formats-in-version-10), [build guide](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#build-on-macos) and [desktop controls](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#controls).
 
 ## Training jobs
 
@@ -219,7 +219,7 @@ The installed `train.schema.json` describes version 1. Supply exactly one of `im
 | `train` (default) | `images` or `project`, optional `training` | OpenSplat training, verified `trained.ply`, optional processing and quality checks. |
 | `evaluate` | `project` and `model` in the same coordinate system | Reuse a PLY, HGS2, SPLAT or SPZ without retraining. Optional processing and quality checks work as in train mode. |
 
-For a fresh sequence, copy [`train-images.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-images.json) beside `frames/`. If you already have camera poses and sparse points, reuse them. Copy [`train-project.json`](https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-project.json) beside `capture/` or set `project` to your own folder. This example requests a GPU and held-out views in `capture/validation/`.
+For a fresh sequence, copy [`train-images.json`](https://github.com/astrofra/splat-workbench/blob/main/examples/train-images.json) beside `frames/`. If you already have camera poses and sparse points, reuse them. Copy [`train-project.json`](https://github.com/astrofra/splat-workbench/blob/main/examples/train-project.json) beside `capture/` or set `project` to your own folder. This example requests a GPU and held-out views in `capture/validation/`.
 
 For COLMAP, use the project root containing `images/` and the text or binary reconstruction at the root, in `sparse/` or in `sparse/0/`. Optional `layout` accepts `auto`, `colmap`, `nerfstudio`, `opensfm` or `openmvg`. Calibrated quality checks and background creation require undistorted COLMAP views.
 

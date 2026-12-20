@@ -59,12 +59,12 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
     "links": [
       {
         "label": "JSON render job reference",
-        "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
+        "url": "https://github.com/astrofra/splat-workbench/blob/main/specifications/RENDER_JOBS.md",
         "width": 131
       },
       {
         "label": "Image sequence and H.264 example",
-        "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/motion.json",
+        "url": "https://github.com/astrofra/splat-workbench/blob/main/examples/motion.json",
         "width": 240
       }
     ],
@@ -116,17 +116,17 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Desktop training",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/GUIDE.md#train-a-capture",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#train-a-capture",
           "width": 88
         },
         {
           "label": "Windows, macOS and Python",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#first-run",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#first-run",
           "width": 150
         },
         {
           "label": "Training job schema",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train.schema.json",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/examples/train.schema.json",
           "width": 130
         }
       ]
@@ -152,12 +152,12 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Example train-images.json",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-images.json",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/examples/train-images.json",
           "width": 138
         },
         {
           "label": "Matching and camera settings",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#raw-images",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#raw-images",
           "width": 175
         }
       ],
@@ -184,12 +184,12 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Training and processing",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#training-and-processing",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#training-and-processing",
           "width": 128
         },
         {
           "label": "Reduction controls",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/OPTIMIZATION.md",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/specifications/OPTIMIZATION.md",
           "width": 130
         }
       ],
@@ -216,12 +216,12 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Baseline training job",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-project.json",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/examples/train-project.json",
           "width": 96
         },
         {
           "label": "Sphere settings",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#compare-a-spherical-background",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#compare-a-spherical-background",
           "width": 110
         }
       ],
@@ -250,17 +250,17 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Houseplant by Marcel Padilla (CC BY 4.0)",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/assets/NOTICE.txt",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/assets/NOTICE.txt",
           "width": 200
         },
         {
           "label": "Quality metrics",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#quality-and-decisions",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#quality-and-decisions",
           "width": 92
         },
         {
           "label": "Replay a calibrated view",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/specifications/RENDER_JOBS.md",
           "width": 142
         }
       ]
@@ -315,12 +315,12 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "links": [
         {
           "label": "Progress and exit codes",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#supervision-and-exit-codes",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#supervision-and-exit-codes",
           "width": 128
         },
         {
           "label": "Agent guide",
-          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/Splat-Workbench.md#training-jobs",
+          "url": "https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.md#training-jobs",
           "width": 116
         }
       ]

@@ -108,7 +108,7 @@ Press **V** again to resume orbiting without moving the camera. **F** frames the
 Use CMake 3.26 or later, Ninja, a C++14 compiler and three matching HARFANG packages. The [SDK integration guide](INTEGRATION_SDK.md) explains how to prepare them independently. The default layout places the following directories next to this repository.
 
 ```text
-harfang-splat-viewer/
+splat-workbench/
 install/
   cppsdk/          cmake/, include/, lib/, bin/
   assetc/          assetc, shaderc, gsplatc, gauss_simplify, OpenMP and licenses

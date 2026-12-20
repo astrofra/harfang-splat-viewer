@@ -18,7 +18,7 @@ In the revision reviewed, `harfang3d-studio/CMakeLists.txt` calls `add_subdirect
 
 ## 1. Build and install the SDK before configuring the viewer
 
-This example uses Ninja on macOS with Apple Silicon. Run it from the directory containing `harfang3d/`, `FABGen/`, and `harfang-splat-viewer/`. This step requires the engine submodules and a working Python environment for FABGen. It can start from an empty build directory.
+This example uses Ninja on macOS with Apple Silicon. Run it from the directory containing `harfang3d/`, `FABGen/`, and `splat-workbench/`. This step requires the engine submodules and a working Python environment for FABGen. It can start from an empty build directory.
 
 ```sh
 cmake -S harfang3d -B build/hg-sdk -G Ninja \
