@@ -122,25 +122,26 @@ function buildViewerGuide(res, staging, book) {
         text(page, "Page number", "Folio", SpecialCharacters.AUTO_PAGE_NUMBER, right - 50, 518, 50, 1);
     }
 
-    function overview(page, copy) {
+    function figure(page, copy) {
         pageHeader(page, copy);
-        box(page, "Figure background", left, 173, right - left, 178, rgb("Viewport", [33, 33, 33]));
+        if (copy.figure) image(page, copy.figure, left, 173, right - left, 178);
+        else box(page, "Figure background", left, 173, right - left, 178, rgb("Viewport", [33, 33, 33]));
         for (var i = 0; i < copy.views.length; ++i) {
             var item = copy.views[i], x = left + column * i;
-            image(page, item.mode, x, 173, column, 178);
-            text(page, item.mode + " title", "Heading", item.title, x, 380, column - 12, 1);
-            text(page, item.mode + " caption", "Body", item.text, x, 402, column - 19, 4);
+            if (!copy.figure) image(page, item.mode, x, 173, column, 178);
+            text(page, item.title, "Heading", item.title, x, 380, column - 12, 1);
+            text(page, item.title + " caption", "Body", item.text, x, 402, column - 19, 4);
         }
         text(page, "Reduction", "Result", copy.result, left, 474, right - left, 1);
-        link(page, copy.credit, copy.source, left, 135);
-        link(page, copy.license, copy.licenseURL, left + 143, 75);
     }
 
     function automation(page, copy) {
         pageHeader(page, copy);
-        box(page, "Shell background", left, 173, 356, 296, wash);
-        var sample = text(page, "Shell example", "Shell", copy.example, left + 20, 200, 322, 16);
-        var lines = copy.example.split("\n"), inJob = false;
+        var lines = copy.example.split("\n"), inJob = lines[0] === "{";
+        var label = inJob ? "JSON" : "Shell";
+        box(page, label + " background", left, 173, 356, 296, wash);
+        var y0 = 200 + (16 - lines.length) * styles.Shell.leading / 2;
+        var sample = text(page, label + " example", "Shell", copy.example, left + 20, y0, 322, lines.length);
         for (var n = 0; n < lines.length; ++n) {
             if (lines[n] === "JSON") inJob = false;
             if (inJob) sample.parentStory.paragraphs[n].applyParagraphStyle(styles.JSON, true);
@@ -151,8 +152,39 @@ function buildViewerGuide(res, staging, book) {
             text(page, step.title, "Heading", step.title, 440, y, right - 440, 1);
             text(page, step.title + " details", "Body", step.text, 440, y + 23, right - 440, 4);
         }
-        link(page, copy.reference, copy.url, left, 130);
-        link(page, copy.motion, copy.motionURL, left + 143, 240);
+    }
+
+    function reference(page, copy) {
+        pageHeader(page, copy);
+        var x = [left, 164, 408, right], rowHeight = 120 / copy.rows.length;
+        for (var c = 0; c < copy.columns.length; ++c) {
+            var name = copy.columns[c], w = x[c + 1] - x[c] - (c < 2 ? 10 : 0);
+            text(page, name, "Result", name, x[c], 187, w, 1);
+            for (var r = 0; r < copy.rows.length; ++r)
+                text(page, name + " " + r, c ? "Body" : "Shell", copy.rows[r][c], x[c], 199 + (r + 0.7) * rowHeight, w, 1);
+        }
+        box(page, "Column rule", left, 196, right - left, 0.5, rule);
+        for (var i = 0; i < copy.steps.length; ++i) {
+            var step = copy.steps[i], start = i ? 440 : left;
+            text(page, step.title, "Heading", step.title, start, 351, 352, 1);
+            text(page, step.title + " details", "Body", step.text, start, 374, 352, 4);
+        }
+        if (copy.command) {
+            box(page, "Command background", left, 443, right - left, 31, wash);
+            text(page, "Command", "Shell", copy.command, left + 13, 462, right - left - 26, 1);
+        } else text(page, "Decision", "Result", copy.result, left, 468, right - left, 1);
+    }
+
+    function compose(page, copy) {
+        if (copy.views) figure(page, copy);
+        else if (copy.rows) reference(page, copy);
+        else automation(page, copy);
+        var x = left;
+        for (var i = 0; i < copy.links.length; ++i) {
+            var item = copy.links[i];
+            link(page, item.label, item.url, x, item.width);
+            x += item.width + 12;
+        }
     }
 
     try {
@@ -165,26 +197,26 @@ function buildViewerGuide(res, staging, book) {
         script.userInteractionLevel = UserInteractionLevels.NEVER_INTERACT;
         script.measurementUnit = MeasurementUnits.POINTS;
         doc = app.documents.add(false);
-        doc.documentPreferences.properties = {facingPages: false, pageWidth: width, pageHeight: height, pagesPerDocument: 3};
+        var sections = [book.overview, book.cli].concat(book.training);
+        doc.documentPreferences.properties = {facingPages: false, pageWidth: width, pageHeight: height, pagesPerDocument: sections.length + 1};
         doc.sections[0].pageNumberStyle = PageNumberStyle.ARABIC;
         doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
         doc.zeroPoint = [0, 0];
         doc.textPreferences.typographersQuotes = false;
         doc.metadataPreferences.documentTitle = book.title + " " + book.version + " | User guide";
-        doc.metadataPreferences.description = "Inspecting Gaussian splats and rendering snapshots from JSON jobs.";
+        doc.metadataPreferences.description = "Train, reduce and inspect Gaussian splats. Render snapshots and compare calibrated views with JSON jobs.";
         doc.layers[0].name = "Illustrations";
         art = doc.layers[0];
         type = doc.layers.add({name: "Text"});
         none = doc.swatches[0];
         typography();
-        for (var p = 0; p < 3; ++p) {
+        for (var p = 0; p < doc.pages.length; ++p) {
             var page = doc.pages[p], m = p === 0 ? 0 : left;
             page.marginPreferences.properties = {top: m, bottom: m, left: m, right: m};
-            doc.bookmarks.add(page, {name: [book.title, book.overview.title, book.cli.title][p]});
+            doc.bookmarks.add(page, {name: p ? sections[p - 1].title : book.title});
+            if (p) compose(page, sections[p - 1]);
+            else image(page, "viewer", 0, 0, width, height);
         }
-        image(doc.pages[0], "viewer", 0, 0, width, height);
-        overview(doc.pages[1], book.overview);
-        automation(doc.pages[2], book.cli);
         doc.recompose();
         var frames = doc.textFrames.everyItem().getElements();
         for (var j = 0; j < frames.length; ++j) {

@@ -8,7 +8,7 @@
 
 **File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Full builds include OpenSplat with [Metal on Apple Silicon](specifications/GUIDE.md#full-build-on-apple-silicon) or [CUDA on Windows](specifications/WINDOWS.md#full-windows-build-with-cuda). The viewer stays responsive during training.
 
-The [training CLI for AI agents](documentation/TRAINING.md) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
+The [training CLI for AI agents](documentation/HARFANG-Splat-Viewer.md#training-jobs) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
 
 ## Dependencies
 

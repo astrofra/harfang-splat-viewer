@@ -22,10 +22,18 @@
       }
     ],
     "result": "Houseplant went from 113,648 to 50,000 splats (1.87 to 0.83 MiB). Export either version as HGS2 or PLY.",
-    "credit": "Houseplant by Marcel Padilla",
-    "source": "https://github.com/marcelpadilla/splats/tree/c3e5ec0a8ddb3ab26f28a067a29d272fe1a23411/data/plant",
-    "license": "CC BY 4.0",
-    "licenseURL": "https://creativecommons.org/licenses/by/4.0/"
+    "links": [
+      {
+        "label": "Houseplant by Marcel Padilla",
+        "url": "https://github.com/marcelpadilla/splats/tree/c3e5ec0a8ddb3ab26f28a067a29d272fe1a23411/data/plant",
+        "width": 131
+      },
+      {
+        "label": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "width": 75
+      }
+    ]
   },
   "cli": {
     "section": "Automation",
@@ -45,9 +53,309 @@
         "text": "Open the file at `manifest`. From `frames.color[0]`, copy `eye`, `target` and `fov` into the next job’s `camera`. Copy `clip` to the top level. Reduce `fov` for a closer look."
       }
     ],
-    "reference": "JSON render job reference",
-    "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
-    "motion": "Image sequence and H.264 example",
-    "motionURL": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/motion.json"
-  }
+    "links": [
+      {
+        "label": "JSON render job reference",
+        "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
+        "width": 131
+      },
+      {
+        "label": "Image sequence and H.264 example",
+        "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/motion.json",
+        "width": 240
+      }
+    ]
+  },
+  "training": [
+    {
+      "section": "Training",
+      "title": "Which job should you run?",
+      "intro": "With a calibrated project, choose `File` > `Create Gaussian Splat…` to train in the viewer. To automate a run, save one JSON job and call `\"$viewer\" --train job.json`. The `mode` field selects one of four operations.",
+      "columns": [
+        "Mode",
+        "Required input",
+        "What the viewer returns"
+      ],
+      "rows": [
+        [
+          "inspect",
+          "`project` only",
+          "Image and point counts, trainer status and validation availability."
+        ],
+        [
+          "prepare",
+          "`images`",
+          "An undistorted COLMAP project you can reuse for later runs."
+        ],
+        [
+          "train",
+          "`images` or `project`",
+          "A verified `trained.ply` from OpenSplat. This is the default mode."
+        ],
+        [
+          "evaluate",
+          "`project` and `model`",
+          "A model you can reduce, export or score without retraining."
+        ]
+      ],
+      "steps": [
+        {
+          "title": "Check the project first",
+          "text": "Set `project` to the root of a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. Run the command below and check `trainer.available` separately from `ok`. Full builds include OpenSplat. For a separate copy, set `VIEWER_OPENSPLAT` to its absolute path."
+        },
+        {
+          "title": "Give each run its own folder",
+          "text": "Omit `output_dir` for `inspect`. For other modes, choose a new folder outside the input tree. Its parent must exist. Paths are relative to the job file. With `--train -` on stdin or `--train-json` on the command line, paths use the working directory."
+        }
+      ],
+      "command": "\"$viewer\" --train-json '{\"mode\":\"inspect\",\"project\":\"capture\"}'",
+      "links": [
+        {
+          "label": "Desktop training",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/GUIDE.md#train-a-capture",
+          "width": 88
+        },
+        {
+          "label": "Windows, macOS and Python",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#first-run",
+          "width": 150
+        },
+        {
+          "label": "Training job schema",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train.schema.json",
+          "width": 130
+        }
+      ]
+    },
+    {
+      "section": "Reconstruction",
+      "title": "From photographs to a first model",
+      "intro": "Place overlapping JPEG or PNG frames in a single `frames/` folder beside `train-images.json`. Move the camera between shots so nearby objects shift against the background. Run `\"$viewer\" --train train-images.json`.",
+      "example_file": "train-images.json",
+      "steps": [
+        {
+          "title": "Set up PyCOLMAP",
+          "text": "Only jobs with `images` need Python. Install PyCOLMAP 4.2.1 in a virtual environment and set `VIEWER_PYTHON` to the absolute path of its interpreter. If you have camera poses and sparse points, use `project` instead."
+        },
+        {
+          "title": "Check camera registration",
+          "text": "Use names like `0001.jpg` to keep frames in order. Sequential matching looks at neighboring images. Try `exhaustive` for a small unordered set. This job stops if fewer than 75% of the sampled frames register."
+        },
+        {
+          "title": "Reserve validation views",
+          "text": "After calibration, this job sets aside every tenth registered image. OpenSplat and the background estimator use the rest. Keep at least three training images and one validation image. Reuse the returned `project` for later trials."
+        }
+      ],
+      "links": [
+        {
+          "label": "Example train-images.json",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-images.json",
+          "width": 138
+        },
+        {
+          "label": "Matching and camera settings",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#raw-images",
+          "width": 175
+        }
+      ]
+    },
+    {
+      "section": "Training and reduction",
+      "title": "Train once, compare smaller models",
+      "intro": "Keep `trained.ply` from the previous run. Save this job beside `train-images.json` and use `--train` again. The viewer will load the original model and its cameras, reduce the splat count and score the same validation views.",
+      "job": {
+        "mode": "evaluate",
+        "project": "sequence-quick/project",
+        "model": "sequence-quick/trained.ply",
+        "output_dir": "sequence-50k",
+        "optimization": {
+          "method": "merge",
+          "max_splats": 50000,
+          "sh_degree": 1,
+          "quantized": true
+        },
+        "export_hgs": true,
+        "quality": {
+          "split": "validation",
+          "width": 512,
+          "views": 12
+        }
+      },
+      "steps": [
+        {
+          "title": "Choose a training budget",
+          "text": "For a first run, `quick` uses 2,000 iterations, half resolution and SH1, with a limit of 250,000 splats. The default `full` preset uses 30,000 iterations, native resolution and SH3, with a limit of 1,000,000."
+        },
+        {
+          "title": "Verify the device",
+          "text": "Set `training.device` to `auto` or choose `gpu` to require CUDA or Metal (MPS). You can also request `cuda`, `mps` or `cpu`. Check `training.backend` in the report. Leave `training.center` false for calibrated views."
+        },
+        {
+          "title": "Compare the outputs",
+          "text": "Use `merge` for GaussSimplify or `uniform` for sampling. Keep or lower the SH degree. The viewer writes `optimized.ply` and, with `export_hgs` enabled, a float32 `preview.hgs`. The report’s `model` points to the version it scored."
+        }
+      ],
+      "links": [
+        {
+          "label": "Training and processing",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#training-and-processing",
+          "width": 128
+        },
+        {
+          "label": "Reduction controls",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/OPTIMIZATION.md",
+          "width": 130
+        }
+      ]
+    },
+    {
+      "section": "Spherical background",
+      "title": "Add a distant background",
+      "intro": "First run `train-saari.json` on the undistorted Saari COLMAP project. Then run the job below to add a sphere. For each new radius, reuse the original `trained.ply`, keep the same validation views and change `output_dir`.",
+      "job": {
+        "mode": "evaluate",
+        "project": "output-saari-gsplat_OK",
+        "model": "saari-full/trained.ply",
+        "output_dir": "saari-sphere-1500",
+        "background": {
+          "radius": 1500,
+          "count": 16384,
+          "views": 96,
+          "opacity": 0.95
+        },
+        "quality": {
+          "split": "validation",
+          "views": 30,
+          "width": 512,
+          "min_psnr_db": 25,
+          "min_ssim": 0.85,
+          "max_blank_views": 0
+        }
+      },
+      "steps": [
+        {
+          "title": "Choose a radius in project units",
+          "text": "Run `inspect` and start above `dataset.minimum_background_radius` for the default center. Enclose the cameras and the model. The radius of 1,500 is specific to Saari. Try a few values and compare the edges of nearby objects."
+        },
+        {
+          "title": "Check where the colors came from",
+          "text": "The viewer estimates colors from training images and fills unseen areas from nearby directions. Check `background.coverage` and compare `measured` with `extrapolated`. Look for foreground colors leaking into the sky."
+        },
+        {
+          "title": "Look from inside the sphere",
+          "text": "Open `composite.ply` at a calibrated view. To see the layer alone, set `input` in `render.json` to the path of `background.ply`, choose a fresh `output_dir` and run `--render`. Framing the entire sphere puts the camera outside it."
+        }
+      ],
+      "links": [
+        {
+          "label": "Saari baseline job",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/examples/train-saari.json",
+          "width": 96
+        },
+        {
+          "label": "Sphere settings",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#compare-a-spherical-background",
+          "width": 110
+        }
+      ]
+    },
+    {
+      "section": "Quality checks",
+      "title": "Where did the detail go?",
+      "intro": "Open `quality.frames[quality.worst_view].comparison` to see the view with the lowest PSNR. Higher PSNR means less pixel error. SSIM measures local structural similarity. Look at the pot rim and the edges of the leaves.",
+      "figure": "quality",
+      "views": [
+        {
+          "title": "Reference",
+          "text": "This reference is a render of the original Houseplant. For validation, use photos excluded from training."
+        },
+        {
+          "title": "Reduced model",
+          "text": "At the same camera pose, a soft halo extends past the right edge of the pot. The tips of the leaves have softened."
+        },
+        {
+          "title": "Absolute error ×4",
+          "text": "Bright outlines show the largest RGB differences. Black means the pixels match. The scores include the background."
+        }
+      ],
+      "result": "Houseplant, one view at 744 × 534 pixels. Reducing {original:,} splats to {reduced:,} gave a PSNR of {psnr:.2f} dB and an SSIM of {ssim:.3f}.",
+      "links": [
+        {
+          "label": "Houseplant by Marcel Padilla (CC BY 4.0)",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/assets/NOTICE.txt",
+          "width": 200
+        },
+        {
+          "label": "Quality metrics",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#quality-and-decisions",
+          "width": 92
+        },
+        {
+          "label": "Replay a calibrated view",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/specifications/RENDER_JOBS.md",
+          "width": 142
+        }
+      ]
+    },
+    {
+      "section": "Job supervision",
+      "title": "Did the job succeed?",
+      "intro": "Read one JSON result from stdout and keep stderr separate. During a run, follow `events.jsonl` for progress. After the process exits, check `exit_code` and `manifest.json`. If parsing failed, stdout may be the only report.",
+      "columns": [
+        "Exit code",
+        "Training result",
+        "Next action"
+      ],
+      "rows": [
+        [
+          "0",
+          "Completed",
+          "Open `model` or reuse `project`. For `inspect`, read the report."
+        ],
+        [
+          "1",
+          "Runtime or data error",
+          "Read `stage` and `error`. Check `sfm.log` or `trainer.log`."
+        ],
+        [
+          "2",
+          "Invalid request",
+          "Check the job against `--train-schema` and `--train-example`."
+        ],
+        [
+          "3",
+          "Coverage, device or quality failure",
+          "Inspect registration, `training.backend` and `quality.passed`."
+        ],
+        [
+          "4",
+          "Canceled or timed out",
+          "Wait for the process to exit before starting a new run."
+        ]
+      ],
+      "steps": [
+        {
+          "title": "Compare runs fairly",
+          "text": "Keep the split, renderer, width and view count fixed. Use `validation` to require held-out photos. The `auto` split can fall back to training images, which measure fit. Set minimum mean PSNR and SSIM from an accepted run. The Saari thresholds are examples."
+        },
+        {
+          "title": "Stop or replay a run",
+          "text": "Create a file named `cancel` in the output folder or send SIGINT. Set `timeout_seconds` to limit the whole run. Zero disables the timer. To retry, edit `job.json` and change `output_dir`. To replay the views, change `output_dir` in `render.json` and use `--render`."
+        }
+      ],
+      "result": "By default, one blank view fails the quality check. Review the worst comparison even when all thresholds pass.",
+      "links": [
+        {
+          "label": "Progress and exit codes",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#supervision-and-exit-codes",
+          "width": 128
+        },
+        {
+          "label": "Agent guide",
+          "url": "https://github.com/astrofra/harfang-splat-viewer/blob/main/documentation/HARFANG-Splat-Viewer.md#training-jobs",
+          "width": 116
+        }
+      ]
+    }
+  ]
 }

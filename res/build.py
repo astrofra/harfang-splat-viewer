@@ -53,6 +53,63 @@ def example(title, views):
     return job, '\n'.join(lines)
 
 
+def training_example(job):
+    """Keep short groups of JSON parameters on one line in the code column."""
+    lines = ["{"]
+    for key, value in job.items():
+        prefix = "  " + json.dumps(key) + ": "
+        line = prefix + json.dumps(value)
+        if len(line) > 49 and isinstance(value, dict):
+            lines.append(prefix + "{")
+            row = ""
+            for name, item in value.items():
+                pair = json.dumps(name) + ": " + json.dumps(item)
+                if row and len(row + ", " + pair) > 49:
+                    lines.append(row + ",")
+                    row = ""
+                row += (", " if row else "    ") + pair
+            lines.append(row)
+            line = "  }"
+        if key == "mode" and "version" in job and len(lines) == 2:
+            lines[-1] += " " + line.lstrip() + ","
+        else:
+            lines.append(line + ",")
+    lines[-1] = lines[-1].rstrip(",")
+    lines.append("}")
+    if len(lines) > 17 or max(map(len, lines)) > 50:
+        raise ValueError(f"Training example exceeds the page column: {lines}")
+    return "\n".join(lines)
+
+
+def comparison(viewer, work):
+    """Measure reduction alone using a render of the original as a known reference."""
+    model = viewer.parents[1] / "Resources/assets_compiled/samples/plant.hgs"
+    project = work / "plant"
+    (project / "images").mkdir(parents=True)
+    (project / "cameras.txt").write_text("1 PINHOLE 744 534 462.46 462.46 372 267\n")
+    (project / "images.txt").write_text("1 0 0 0 1 0 0 1.138094 1 plant.png\n\n")
+    (project / "points3D.txt").write_text("1 0 0 0 128 128 128 0\n")
+    reference = project / "images/plant.png"
+
+    def evaluate(name, **options):
+        job = dict(mode="evaluate", project=str(project), model=str(model), output_dir=str(work / name),
+                   quality={"split": "training", "views": 1, "width": 744}, **options)
+        run = subprocess.run([str(viewer), "--train", "-"], text=True, input=json.dumps(job),
+                             stdout=subprocess.PIPE, check=True)
+        return json.loads(run.stdout)
+
+    # Render through the same calibrated projection, including its horizontal flip.
+    shutil.copyfile(work / "images/color.png", reference)
+    original = evaluate("original")
+    shutil.copyfile(original["quality"]["frames"][0]["render"], reference)
+    reduced = evaluate("reduced", optimization={"method": "merge", "max_splats": 5000})
+    qa = reduced["quality"]
+    shutil.copyfile(qa["frames"][0]["comparison"], work / "quality.png")
+    scores = dict(original=original["capture"]["splats"], reduced=reduced["capture"]["splats"],
+                  psnr=qa["mean_psnr_db"], ssim=qa["mean_ssim"])
+    (work / "quality.json").write_text(json.dumps(scores, indent=2) + "\n", encoding="utf-8")
+
+
 def refresh_images(title, job):
     viewer = ROOT / f"dist/dev/{title}.app/Contents/MacOS/{title}"
     if not viewer.is_file() or not shutil.which("magick"):
@@ -70,12 +127,22 @@ def refresh_images(title, job):
         report = json.loads(result.stdout)
         if not report["ok"] or any(shot["blank_frames"] for shot in report["outputs"]):
             raise RuntimeError("The viewer did not render all three illustrations.")
+        comparison(viewer, work)
         IMAGES.mkdir(exist_ok=True)
-        for path in [work / "viewer.png"] + [work / "images" / (s["name"] + ".png") for s in job["shots"]]:
+        for path in [work / "viewer.png", work / "quality.png", work / "quality.json"] + [
+                work / "images" / (s["name"] + ".png") for s in job["shots"]]:
             path.replace(IMAGES / path.name)
 
 
 def compile_script(content):
+    for page in content["training"]:
+        if "example_file" in page:
+            page["job"] = json.loads((ROOT / "examples" / page.pop("example_file")).read_text(encoding="utf-8"))
+        if "job" in page:
+            page["example"] = training_example(page.pop("job"))
+        if page.get("figure") == "quality":
+            scores = json.loads((IMAGES / "quality.json").read_text(encoding="utf-8"))
+            page["result"] = page["result"].format(**scores)
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     content["version"] = re.search(r"project\(harfang_splat_viewer\s+VERSION\s+([\d.]+)", cmake)[1]
     content["stem"] = STEM
@@ -124,7 +191,7 @@ def export():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jsx-only", action="store_true", help="Generate guide.jsx without launching InDesign.")
-    parser.add_argument("--refresh-images", action="store_true", help="Recapture the viewer and the three views.")
+    parser.add_argument("--refresh-images", action="store_true", help="Recapture the viewer, diagnostic views and quality comparison.")
     args = parser.parse_args()
     content = json.loads((RES / "guide.json").read_text(encoding="utf-8"))
     job, content["cli"]["example"] = example(content["title"], content["overview"]["views"])

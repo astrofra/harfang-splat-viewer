@@ -79,7 +79,7 @@ set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_di
 add_dependencies(${viewer} viewer_assets viewer_reducer)
 set(training_files
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/sfm.py"
-    "${CMAKE_CURRENT_SOURCE_DIR}/documentation/TRAINING.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/documentation/HARFANG-Splat-Viewer.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train.schema.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-images.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-saari.json")
