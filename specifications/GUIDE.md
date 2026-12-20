@@ -41,6 +41,8 @@ The command returns a JSON result with absolute file paths. Open `manifest.json`
 
 ## Train a capture
 
+For automation, see [Training jobs for AI agents](../documentation/TRAINING.md). The CLI also accepts plain image sequences and can reserve validation views, export a spherical background and measure quality.
+
 1. Choose **File → Create Gaussian Splat…**. Full builds on Apple Silicon and Windows include the training engine. To use a different executable, expand **Training engine** and choose **Locate OpenSplat…**, or set `VIEWER_OPENSPLAT` to an absolute path before launch.
 2. Select the **Project folder** containing a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. COLMAP text and binary models are supported at the root, in `sparse/` or in `sparse/0/`. Select the parent of `images/`. Photographs alone require a separate reconstruction step. For a folder with multiple formats, select the layout to use.
 3. Use **Save PLY as…** to choose a new file outside the project. Check the image and point counts. The viewer trains on a temporary working copy of the reconstruction. It removes the copy after training and leaves the source images and camera files unchanged.

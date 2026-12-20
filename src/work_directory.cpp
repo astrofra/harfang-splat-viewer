@@ -53,7 +53,17 @@ WorkDirectory::WorkDirectory(const std::string &parent) {
     throw std::runtime_error("Cannot create a working folder in " + parent + ". Check write permissions.");
 }
 
-WorkDirectory::~WorkDirectory() { if (!path.empty()) hg::RmTree(path.c_str()); }
+WorkDirectory::~WorkDirectory() {
+    if (path.empty()) return;
+#ifdef _WIN32
+    // SQLite file mappings can outlive a terminated reconstruction worker briefly.
+    for (int i = 0; i < 20; ++i) {
+        if (hg::RmTree(path.c_str(), false)) return;
+        Sleep(25);
+    }
+#endif
+    hg::RmTree(path.c_str());
+}
 std::string WorkDirectory::file(const std::string &name) const { return hg::PathJoin(path, name); }
 
 // Atomic publication of a new file also protects the original through symlinks and hard links.

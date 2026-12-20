@@ -191,8 +191,9 @@ struct Project {
         }
     }
 
-    Path image(const Path &base, const Path &ref) {
+    Path image(const Path &base, const Path &ref, Path *original = nullptr) {
         const auto p = source(base, ref);
+        if (original) *original = p;
         ++info.images;
         auto relative = p.substr(root.size() + (root.back() == '/' ? 0 : 1));
         if (relative.compare(0, 7, "images/") == 0) relative.erase(0, 7);
@@ -225,11 +226,11 @@ struct Project {
         Records cameras(source(dir, std::string("cameras") + ext), staged("cameras.bin"), bin);
         const std::map<int, std::pair<std::string, int>> models{{0, {"SIMPLE_PINHOLE", 3}}, {1, {"PINHOLE", 4}},
             {2, {"SIMPLE_RADIAL", 4}}, {4, {"OPENCV", 8}}, {6, {"FULL_OPENCV", 12}}};
-        std::map<uint32_t, float> fovs;
+        std::map<uint32_t, ColmapView> lenses;
         while (cameras.next()) {
             check();
             const auto id = cameras.field<uint32_t>();
-            require(!fovs.count(id), "Duplicate COLMAP camera ID.");
+            require(!lenses.count(id), "Duplicate COLMAP camera ID.");
             int model = -1;
             std::string name;
             if (bin) {
@@ -244,10 +245,17 @@ struct Project {
             const auto width = cameras.field<uint64_t>(), height = cameras.field<uint64_t>();
             require(width && height, "Invalid COLMAP image dimensions.");
             const int fy_index = model == 0 || model == 2 ? 0 : 1;
+            auto &lens = lenses[id];
+            lens.width = width;
+            lens.height = height;
             for (int i = 0; i < models.at(model).second; ++i) {
                 const double param = cameras.field<double>();
                 if (i <= fy_index) require(param > 0, "Invalid COLMAP focal length.");
-                if (i == fy_index) fovs[id] = float(2. * std::atan(double(height) / (2. * param)));
+                if (i == 0) lens.fx = param;
+                if (i == fy_index) lens.fy = param;
+                if (i == fy_index + 1) lens.cx = param;
+                if (i == fy_index + 2) lens.cy = param;
+                if (i > fy_index + 2 && param != 0) lens.distorted = true;
             }
         }
         cameras.finish();
@@ -255,29 +263,40 @@ struct Project {
         while (images.next()) {
             check();
             images.field<uint32_t>();
-            for (int i = 0; i < 7; ++i) {
-                const double value = images.field<double>();
-                if (images.count == 1) info.first_pose[i] = value;
-            }
+            std::array<double, 7> pose;
+            for (auto &value : pose) value = images.field<double>();
             const auto camera = images.field<uint32_t>();
-            require(fovs.count(camera) != 0, "COLMAP image refers to an unknown camera.");
-            if (images.count == 1) info.first_fov = fovs.at(camera);
+            require(lenses.count(camera) != 0, "COLMAP image refers to an unknown camera.");
+            auto view = lenses.at(camera);
+            view.pose = pose;
+            if (images.count == 1) {
+                info.first_pose = pose;
+                info.first_fov = float(2. * std::atan(double(view.height) / (2. * view.fy)));
+            }
             Path name;
             if (bin) {
                 char c;
                 while (images.input.get(c) && c && name.size() < 32768) name += c;
                 require(images.input.good() && !c, "Invalid image path in images.bin.");
             } else std::getline(images.row >> std::ws, name);
-            const auto alias = image(root + "/images", name);
+            const auto alias = image(root + "/images", name, &view.image);
+            if (r.collect_geometry && target.empty()) info.views.push_back(std::move(view));
             if (images.output.is_open()) images.output.write(alias.c_str(), alias.size() + 1);
             images.skip_tracks(true);
         }
         images.finish();
+        if (r.validation_only && target.empty()) return; // A held-out camera need not have sparse observations.
         Records points(source(dir, std::string("points3D") + ext), staged("points3D.bin"), bin);
         while (points.next()) {
             check();
             points.field<uint64_t>();
-            for (double &v : info.point_center) v += points.field<double>();
+            std::array<float, 3> point;
+            for (int i = 0; i < 3; ++i) {
+                const double value = points.field<double>();
+                info.point_center[i] += value;
+                point[i] = float(value);
+            }
+            if (r.collect_geometry && target.empty() && info.seeds.size() < 100000) info.seeds.push_back(point);
             for (int i = 0; i < 3; ++i) {
                 const int c = bin ? points.get<uint8_t>() : points.get<int>();
                 require(c >= 0 && c <= 255, "Invalid COLMAP point color.");
@@ -403,7 +422,8 @@ struct Project {
         case Layout::openmvg: openmvg(); break;
         default: throw std::runtime_error("Choose a project layout.");
         }
-        require(info.images && info.points, "Training needs both calibrated images and nonempty sparse points.");
+        require(info.images && (info.points || (r.validation_only && target.empty())),
+            "Training needs both calibrated images and nonempty sparse points.");
         if (r.budget > 0 && info.points > uint64_t(r.budget)) info.warning += "Initial points exceed the Gaussian budget. ";
         training_args(r);
         const uint64_t bands = r.degree * (r.degree + 2);

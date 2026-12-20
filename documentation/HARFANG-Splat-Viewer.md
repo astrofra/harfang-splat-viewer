@@ -2,7 +2,7 @@
 
 Viewer 0.4.0 · Render job format 1 · Companion to the [illustrated guide](HARFANG-Splat-Viewer.pdf)
 
-Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. The CLI loads one Gaussian splat capture, renders named views without the UI, writes a manifest and exits. It supports PNG stills, PNG sequences and offline H.264 video. Splat reduction and HGS2/PLY export are desktop actions.
+Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. For **generation from images, reduction, HGS2/PLY export, spherical backgrounds and quality control**, start with [Training jobs](TRAINING.md). The rendering CLI below loads one capture, renders named views without the UI, writes a manifest and exits. It supports PNG stills, PNG sequences and offline H.264 video.
 
 ## Get a first view
 

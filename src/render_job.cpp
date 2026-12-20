@@ -55,7 +55,7 @@ std::string text(const Json &object, const char *key, const std::string &fallbac
 }
 
 Pose parse_pose(const Json &value, int frames, bool keyed) {
-    fields(value, {"frame", "target", "eye", "yaw", "pitch", "distance", "zoom", "fov"});
+    fields(value, {"frame", "target", "eye", "yaw", "pitch", "distance", "zoom", "fov", "up", "flip_x", "intrinsics"});
     Pose p;
     require(value.contains("frame") == keyed, "Only keyframe arrays require a frame on every pose.");
     p.frame = integer(value, "frame", 0, 0, frames - 1);
@@ -64,6 +64,22 @@ Pose parse_pose(const Json &value, int frames, bool keyed) {
     p.centered = !value.contains("target");
     if (!p.centered) p.target = triple(value, "target");
     p.look_at = value.contains("eye");
+    if (value.contains("up") || value.contains("flip_x") || value.contains("intrinsics")) {
+        require(!keyed && p.look_at && !p.centered, "Lens overrides require a static eye and target.");
+        if (value.contains("up")) p.lens.up = triple(value, "up");
+        if (value.contains("flip_x")) {
+            require(value.at("flip_x").is_boolean(), "flip_x must be boolean.");
+            p.lens.flip_x = value.at("flip_x").get<bool>();
+        }
+        if (value.contains("intrinsics")) {
+            const auto &k = value.at("intrinsics");
+            require(!value.contains("fov") && k.is_array() && k.size() == 4,
+                "Use normalized [fx/width, fy/height, cx/width, cy/height] instead of fov.");
+            for (int i = 0; i < 4; ++i) p.lens.intrinsics[i] = number(k[i], "intrinsics");
+            require(k[0] > 0 && k[1] > 0, "Focal lengths must be positive.");
+            p.fov = 360.f / hg::Pi * std::atan(.5f / p.lens.intrinsics[1]);
+        }
+    }
     if (p.look_at) {
         require(!value.contains("yaw") && !value.contains("pitch") && !value.contains("zoom") &&
             !value.contains("distance"), "An explicit eye cannot be combined with orbit controls.");
@@ -174,6 +190,7 @@ FrameCamera frame_camera(const Shot &s, int frame, const Camera &model, float as
         return 1.04f * model.radius / (std::sin(half_angle) * p.zoom);
     };
     FrameCamera c;
+    c.lens = a.lens;
     c.target = mix(a.centered ? model.center : a.target, b.centered ? model.center : b.target);
     c.fov = mix(a.fov, b.fov);
     if (a.look_at) c.eye = mix(a.eye, b.eye);
@@ -184,7 +201,7 @@ FrameCamera frame_camera(const Shot &s, int frame, const Camera &model, float as
     }
     const auto direction = c.target - c.eye;
     const float length = hg::Len(direction);
-    require(std::isfinite(length) && length > 0 && std::hypot(direction.x, direction.z) > length * 1e-6f,
+    require(std::isfinite(length) && length > 0 && hg::Len(hg::Cross(direction, c.lens.up)) > length * 1e-6f,
         "Invalid camera direction in " + s.name + " at frame " + std::to_string(frame));
     const float z = hg::Dot(model.center - c.eye, direction / length);
     c.near_z = s.near_z ? s.near_z : std::max(.0005f * model.radius, z - 1.1f * model.radius);
@@ -194,8 +211,17 @@ FrameCamera frame_camera(const Shot &s, int frame, const Camera &model, float as
 }
 
 hg::ViewState FrameCamera::view(float aspect) const {
-    return hg::ComputePerspectiveViewState(hg::Mat4LookAtUp(eye, target, {0, 1, 0}),
+    auto state = hg::ComputePerspectiveViewState(hg::Mat4LookAtUp(eye, target, lens.up),
         fov * hg::Pi / 180.f, near_z, far_z, {aspect, 1.f});
+    const auto &k = lens.intrinsics;
+    if (k[0] > 0) {
+        state.proj.m[0][0] = 2 * k[0];
+        state.proj.m[1][1] = 2 * k[1];
+        state.proj.m[0][2] = 2 * k[2] - 1;
+        state.proj.m[1][2] = 1 - 2 * k[3];
+    }
+    if (lens.flip_x) state.proj.m[0][0] *= -1;
+    return state;
 }
 
 } // namespace viewer

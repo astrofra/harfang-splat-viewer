@@ -143,7 +143,7 @@ void save_png(const std::string &path, const RenderJob &job, Renderer &renderer)
         throw std::runtime_error("Incomplete PNG. Check available disk space.");
 }
 
-Json render_job(const RenderJob &job, const std::string &assets) {
+Json render_job(const RenderJob &job, const std::string &assets, const std::atomic<bool> *cancel = nullptr) {
     if (hg::Exists(job.output.c_str())) throw std::runtime_error("Output already exists: " + job.output);
     const auto parent = hg::GetFilePath(job.output);
     if (!hg::IsDir(parent.c_str())) throw std::runtime_error("Output parent does not exist: " + parent);
@@ -180,10 +180,14 @@ Json render_job(const RenderJob &job, const std::string &assets) {
         if (video) encoder = std::make_unique<Video>(stage.file(relative), job.width, job.height, job.fps);
         int blank = 0;
         for (int i = 0; i < s.frames; ++i) {
+            if (cancel && *cancel) throw std::runtime_error("Canceled.");
             hg::UpdateWindow(session.window);
             const auto pose = frame_camera(s, i, capture.camera, job.aspect());
             renderer.render(job, capture, pose);
             auto info = describe_frame(job, renderer, pose, i);
+            if (pose.lens.intrinsics[0] > 0) info["intrinsics"] = pose.lens.intrinsics;
+            if (pose.lens.flip_x) info["flip_x"] = true;
+            if (pose.lens.up != hg::Vec3(0, 1, 0)) info["up"] = xyz(pose.lens.up);
             if (info["bounds_px"].is_null()) ++blank;
             info["time_seconds"] = double(i) / job.fps;
             if (video) encoder->write_frame(renderer.pixels.data(), renderer.pixels.size());
@@ -212,6 +216,10 @@ Json render_job(const RenderJob &job, const std::string &assets) {
 }
 
 } // namespace
+
+void render_batch(const RenderJob &job, const std::string &assets, const std::atomic<bool> &cancel) {
+    render_job(job, assets, &cancel);
+}
 
 int render_cli(const std::vector<std::string> &args, const std::string &assets) {
     try {

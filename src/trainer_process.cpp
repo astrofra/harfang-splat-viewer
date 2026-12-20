@@ -31,14 +31,14 @@ struct Handle {
 };
 
 struct Child {
-    Handle reader, process;
+    Handle reader, process, job;
     bool running = false;
     void launch(const std::string &exe, const std::vector<std::string> &args, const std::string &cwd) {
         const auto program = hg::utf8_to_wchar(exe);
         std::wstring command = L"\"" + program + L"\"";
         // Only fixed switches, local names and validated decimal integers ever follow argv[0].
         for (const auto &arg : args) {
-            if (arg.empty() || arg.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-.") != std::string::npos)
+            if (arg != "-I" && (arg.empty() || arg.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-.") != std::string::npos))
                 throw std::runtime_error("Invalid OpenSplat argument.");
             command += L" " + hg::utf8_to_wchar(arg);
         }
@@ -62,16 +62,29 @@ struct Child {
         if (!InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &bytes))
             throw std::runtime_error("Cannot initialize OpenSplat handles.");
         PROCESS_INFORMATION pi{};
+        // A Windows venv launcher spawns the actual interpreter. Cancellation must
+        // stop both before the temporary reconstruction directory is removed.
+        const bool python = !args.empty() && args.front() == "-I";
         const bool ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
             handles, sizeof(handles), nullptr, nullptr) &&
             CreateProcessW(program.c_str(), &command[0], nullptr, nullptr, TRUE,
-                EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW, nullptr, directory.c_str(), &si.StartupInfo, &pi);
+                EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | (python ? CREATE_SUSPENDED : 0),
+                nullptr, directory.c_str(), &si.StartupInfo, &pi);
         const auto code = GetLastError();
         DeleteProcThreadAttributeList(si.lpAttributeList);
-        if (!ok) throw std::runtime_error("Cannot launch OpenSplat. Windows error " + std::to_string(code));
+        if (!ok) throw std::runtime_error("Cannot launch worker. Windows error " + std::to_string(code));
         process.value = pi.hProcess;
-        CloseHandle(pi.hThread);
+        Handle thread;
+        thread.value = pi.hThread;
         running = true;
+        if (python) {
+            job.value = CreateJobObjectW(nullptr, nullptr);
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if (!job.value || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
+                !AssignProcessToJobObject(job.value, process.value) || ResumeThread(thread.value) == DWORD(-1))
+                throw std::runtime_error("Cannot start the reconstruction process group.");
+        }
     }
 
     size_t read_chunk(char *buffer, size_t size) {
@@ -91,8 +104,18 @@ struct Child {
     }
     ~Child() {
         if (running) {
+            if (job.value) TerminateJobObject(job.value, 1);
             TerminateProcess(process.value, 1);
             WaitForSingleObject(process.value, INFINITE);
+            // The launcher can exit while the interpreter still holds SQLite files.
+            if (job.value) {
+                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION stats{};
+                for (int attempt = 0; attempt < 200; ++attempt) {
+                    if (!QueryInformationJobObject(job.value, JobObjectBasicAccountingInformation, &stats,
+                        sizeof(stats), nullptr) || !stats.ActiveProcesses) break;
+                    Sleep(10);
+                }
+            }
         }
     }
 };

@@ -43,10 +43,34 @@ def validate(cwd):
     reject(cwd, shots=[{"name": "test", "type": "sequence", "frames": 5, "camera": [{"frame": 0}]}])
     reject(cwd, width=333, shots=[{"name": "test", "type": "video", "frames": 3}])
     reject(cwd, ffmpeg="untrusted program")
+    reject(cwd, camera={"up": [0, 0, 1]})
+    reject(cwd, camera={"eye": [0, 0, 0], "target": [0, 0, 1], "fov": 60, "intrinsics": [1, 1, .5, .5]})
+    reject(cwd, camera={"eye": [0, 0, 0], "target": [0, 0, 1], "intrinsics": [0, 1, .5, .5]})
     print("JSON validation passed.")
 
 
+def calibrated_view(cwd):
+    # Two tiny splats around one known world position, viewed by an off-axis COLMAP camera.
+    fields = "x y z nx ny nz f_dc_0 f_dc_1 f_dc_2 opacity scale_0 scale_1 scale_2 rot_0 rot_1 rot_2 rot_3"
+    header = "ply\nformat binary_little_endian 1.0\nelement vertex 2\n"
+    header += "".join(f"property float {name}\n" for name in fields.split()) + "end_header\n"
+    vertices = b"".join(struct.pack("<17f", .5, -.25, z, 0, 0, 0, 2, 2, 2, 5, -4, -4, -4, 1, 0, 0, 0)
+                        for z in (4.99, 5.01))
+    (cwd / "projection.ply").write_bytes(header.encode() + vertices)
+    camera = {"eye": [0, 0, 0], "target": [0, 0, 5], "up": [0, -1, 0], "flip_x": True,
+              "intrinsics": [.8, .9, .3, .65]}
+    job = {"input": "projection.ply", "output_dir": "calibrated", "width": 256, "height": 200,
+           "background": [0, 0, 0], "clip": [.01, 100], "camera": camera, "shots": [{"name": "view"}]}
+    report = run(cwd, "--render", "-", data=json.dumps(job))
+    frame = json.loads(Path(report["manifest"]).read_bytes())["frames"]["view"][0]
+    assert frame["flip_x"] and frame["up"] == camera["up"] and len(frame["intrinsics"]) == 4
+    left, top, right, bottom = frame["bounds_px"]
+    assert abs((left + right) / 2 - 256 * (.3 + .8 * .5 / 5)) < 1
+    assert abs((top + bottom) / 2 - 200 * (.65 - .9 * .25 / 5)) < 1
+
+
 def snapshots(cwd):
+    calibrated_view(cwd)
     folder = cwd / "Scène test"
     folder.mkdir()
     shots = [{"name": mode, "mode": mode} for mode in ("color", "depth", "sh", "size", "base", "points")]

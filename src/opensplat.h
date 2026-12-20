@@ -17,10 +17,21 @@ struct TrainingRequest {
     Layout layout = Layout::automatic;
     int iterations = 30000, downscale = 1, degree = 3, budget = 1000000;
     bool cpu = false, center = false, masks = true;
+    bool collect_geometry = false, validation_only = false;
+};
+
+struct ColmapView {
+    std::string image;
+    uint64_t width = 0, height = 0;
+    double fx = 0, fy = 0, cx = 0, cy = 0;
+    bool distorted = false;
+    std::array<double, 7> pose{}; // World-to-camera quaternion WXYZ, translation
 };
 
 struct ProjectInfo {
     std::vector<Layout> layouts;
+    std::vector<ColmapView> views;
+    std::vector<std::array<float, 3>> seeds;
     Layout selected = Layout::automatic;
     uint64_t images = 0, points = 0, input_bytes = 0, output_bytes = 0, preview_bytes = 0;
     std::string warning, error;

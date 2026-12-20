@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "mode": "train",
+  "project": "output-saari-gsplat_OK",
+  "output_dir": "saari-full",
+  "training": {
+    "device": "gpu",
+    "preset": "full"
+  },
+  "export_hgs": true,
+  "quality": {
+    "split": "validation",
+    "width": 512,
+    "views": 30,
+    "min_psnr_db": 25,
+    "min_ssim": 0.85,
+    "max_blank_views": 0
+  }
+}

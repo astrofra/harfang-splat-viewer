@@ -1,0 +1,490 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HARFANG Splat Viewer training job v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "train",
+        "inspect",
+        "prepare",
+        "evaluate"
+      ]
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "images": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "output_dir": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "layout": {
+      "enum": [
+        "auto",
+        "colmap",
+        "nerfstudio",
+        "opensfm",
+        "openmvg"
+      ]
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 604800
+    },
+    "export_hgs": {
+      "type": "boolean"
+    },
+    "sfm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "matching": {
+          "enum": [
+            "sequential",
+            "exhaustive"
+          ]
+        },
+        "stride": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "validation_stride": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100000,
+          "description": "Hold out every Nth registered view after SfM, before OpenSplat and background estimation."
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "max_image_size": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 16384
+        },
+        "overlap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "shared_camera": {
+          "type": "boolean"
+        },
+        "min_registered_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "intrinsics": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000000,
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000000,
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000000
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000000
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "enum": [
+            "quick",
+            "full"
+          ]
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "downscale": {
+          "enum": [
+            1,
+            2,
+            4
+          ]
+        },
+        "sh_degree": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "max_gaussians": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152
+        },
+        "device": {
+          "enum": [
+            "auto",
+            "cpu",
+            "gpu",
+            "cuda",
+            "mps"
+          ]
+        },
+        "center": {
+          "type": "boolean"
+        },
+        "use_masks": {
+          "type": "boolean"
+        }
+      }
+    },
+    "optimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "merge",
+            "uniform"
+          ]
+        },
+        "max_splats": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152
+        },
+        "sh_degree": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "quantized": {
+          "type": "boolean"
+        }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radius": {
+          "type": "number",
+          "minimum": 0.00001,
+          "maximum": 100000000
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -100000000,
+            "maximum": 100000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 262144
+        },
+        "views": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.99999
+        }
+      },
+      "required": [
+        "radius"
+      ]
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "split": {
+          "enum": [
+            "auto",
+            "training",
+            "validation"
+          ]
+        },
+        "views": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 8192
+        },
+        "min_psnr_db": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "min_ssim": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "max_blank_views": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "project"
+      ]
+    },
+    {
+      "required": [
+        "images"
+      ]
+    }
+  ],
+  "dependentRequired": {
+    "sfm": [
+      "images"
+    ],
+    "layout": [
+      "project"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "inspect"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "project"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "output_dir"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "output_dir"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "prepare"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "images"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "evaluate"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "model",
+          "project"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "model"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "inspect",
+              "prepare",
+              "evaluate"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "training"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "prepare",
+              "inspect"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "export_hgs"
+              ]
+            },
+            {
+              "required": [
+                "quality"
+              ]
+            },
+            {
+              "required": [
+                "background"
+              ]
+            },
+            {
+              "required": [
+                "optimization"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "training"
+        ],
+        "properties": {
+          "training": {
+            "required": [
+              "center"
+            ],
+            "properties": {
+              "center": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "quality"
+              ]
+            },
+            {
+              "required": [
+                "background"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "mode": "train",
+  "images": "frames",
+  "output_dir": "sequence-quick",
+  "sfm": {
+    "matching": "sequential",
+    "overlap": 10,
+    "min_registered_fraction": 0.75,
+    "validation_stride": 10
+  },
+  "training": {
+    "device": "auto",
+    "preset": "quick"
+  },
+  "quality": {
+    "split": "validation",
+    "width": 512,
+    "views": 12
+  }
+}

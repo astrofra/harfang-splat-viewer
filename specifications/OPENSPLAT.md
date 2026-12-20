@@ -2,9 +2,9 @@
 
 **Status** · **File → Create Gaussian Splat…** opens the [training dialog](GUIDE.md#train-a-capture). Full builds for [Apple Silicon](GUIDE.md#full-build-on-apple-silicon) and [Windows](WINDOWS.md#full-windows-build-with-cuda) include OpenSplat. The lightweight build can use a separate executable.
 
-Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as a local worker process. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer. The renderer, shader package and `--render` job format stay unchanged.
+Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as a local worker process. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer.
 
-The starting point is a set of images with known camera poses, intrinsics and sparse 3D points. A folder of photographs alone needs a structure-from-motion step in another tool first. An open splat is never used as training input.
+OpenSplat starts from images with known camera poses, intrinsics and sparse 3D points. The [training CLI](../documentation/TRAINING.md) can run structure from motion with PyCOLMAP before training. The desktop dialog takes a prepared project. An open splat is never used as training input.
 
 ```text
 Prepared project → working copy → OpenSplat process → result.ply

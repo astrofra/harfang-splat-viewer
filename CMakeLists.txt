@@ -72,10 +72,28 @@ set(VIEWER_OPENSPLAT_DEFAULT "" CACHE FILEPATH "Optional local trainer fallback 
 if(VIEWER_OPENSPLAT_DEFAULT AND NOT VIEWER_BUNDLE_OPENSPLAT)
     target_compile_definitions(viewer_core PRIVATE VIEWER_OPENSPLAT_DEFAULT="${VIEWER_OPENSPLAT_DEFAULT}")
 endif()
-add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h)
+add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h
+    src/train_job.cpp src/train_job.h src/train_quality.cpp)
 target_link_libraries(${viewer} PRIVATE viewer_core)
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
 add_dependencies(${viewer} viewer_assets viewer_reducer)
+set(training_files
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/sfm.py"
+    "${CMAKE_CURRENT_SOURCE_DIR}/documentation/TRAINING.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/train.schema.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-images.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-saari.json")
+if(APPLE)
+    set_source_files_properties(${training_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/training)
+    target_sources(${viewer} PRIVATE ${training_files})
+else()
+    add_custom_target(viewer_training_files
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}/training"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${training_files} "${output_dir}/training"
+        VERBATIM)
+    add_dependencies(${viewer} viewer_training_files)
+    install(FILES ${training_files} DESTINATION training COMPONENT viewer)
+endif()
 if(VIEWER_BUNDLE_OPENSPLAT)
     add_dependencies(${viewer} viewer_opensplat)
 endif()
@@ -186,6 +204,9 @@ if(BUILD_TESTING)
         add_test(NAME render_jobs COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_jobs.py"
             "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
         set_tests_properties(render_jobs PROPERTIES TIMEOUT 150 RUN_SERIAL TRUE)
+        add_test(NAME train_jobs COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/train_jobs.py"
+            "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_BUNDLE_OPENSPLAT}>:--bundled>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
+        set_tests_properties(train_jobs PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endif()
     add_test(NAME installed_viewer COMMAND "${CMAKE_COMMAND}"
         "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"

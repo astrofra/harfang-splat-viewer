@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "opensplat.h"
+#include "train_job.h"
 #include "render_job.h"
 #include "work_directory.h"
 
@@ -344,6 +345,10 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
 }
 
 int launch(const std::vector<std::string> &args) {
+    if (!args.empty() && args[0].find("--train") == 0) {
+        const auto assets = asset_directory();
+        return train_cli(args, assets, reducer_path(assets));
+    }
     if (args.size() == 1 && args[0] == "--check-bundled-trainer") {
         std::atomic<bool> stop{false};
         const auto tool = probe_trainer({}, stop);
@@ -373,6 +378,7 @@ int launch(const std::vector<std::string> &args) {
         else {
             std::cerr << "Usage: harfang-splat-viewer [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
                          "       harfang-splat-viewer --render job.json | --render - | --render-json JSON | --render-example\n"
+                         "       harfang-splat-viewer --train job.json | --train - | --train-json JSON | --train-example | --train-schema\n"
                          "       harfang-splat-viewer --check-bundled-trainer\n";
             return arg == "--help" ? 0 : 2;
         }
@@ -417,7 +423,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     for (int i = 1; i < count; ++i) args.push_back(hg::wchar_to_utf8(wide[i]));
     LocalFree(wide);
     // Keep pipes supplied by a caller such as Codex. GUI executables may lack a console.
-    if (!args.empty() && (args[0].find("--render") == 0 || args[0] == "--help" ||
+    if (!args.empty() && (args[0].find("--render") == 0 || args[0].find("--train") == 0 || args[0] == "--help" ||
             args[0] == "--check-bundled-trainer") && AttachConsole(ATTACH_PARENT_PROCESS)) {
         if (_fileno(stdin) < 0) std::freopen("CONIN$", "r", stdin);
         if (_fileno(stdout) < 0) std::freopen("CONOUT$", "w", stdout);
