@@ -1,6 +1,7 @@
 #include "opensplat.h"
 #include "trainer_process.h"
 #include "training_files.h"
+#include "work_directory.h"
 
 #include <foundation/file.h>
 #include <foundation/path_tools.h>
@@ -57,17 +58,27 @@ std::string environment(const char *key) {
 #endif
 }
 
-std::string find_executable(const TrainingRequest &r) {
+std::string find_executable(const TrainingRequest &r, bool &bundled) {
     if (!r.executable.empty()) return r.executable;
     auto override_path = environment("VIEWER_OPENSPLAT");
     if (!override_path.empty()) return override_path;
 #ifdef _WIN32
     const char delimiter = ';';
     const char *name = "opensplat.exe";
+    const char *relative = "tools/opensplat/opensplat.exe";
 #else
     const char delimiter = ':';
     const char *name = "opensplat";
+    const char *relative = "../Helpers/opensplat";
 #endif
+    const auto app = application_directory();
+    if (!app.empty()) {
+        const auto candidate = hg::PathJoin(app, relative);
+        if (hg::IsFile(candidate.c_str())) {
+            bundled = true;
+            return candidate;
+        }
+    }
     std::istringstream paths(environment("PATH"));
     const auto root = r.project.empty() ? "" : resolved_path(r.project);
     std::string dir;
@@ -116,14 +127,15 @@ void parse_line(const std::string &line, TrainingProgress &progress) {
 Trainer probe_trainer(const TrainingRequest &r, const std::atomic<bool> &cancel) {
     Trainer tool;
     try {
-        tool.path = find_executable(r);
+        tool.path = find_executable(r, tool.bundled);
         if (tool.path.empty()) throw std::runtime_error("Locate OpenSplat or set VIEWER_OPENSPLAT to its absolute path.");
         if (!absolute_executable(tool.path) || !hg::IsFile(tool.path.c_str()))
             throw std::runtime_error("Expected an absolute path to the OpenSplat executable.");
         const auto directory = hg::GetFilePath(tool.path);
         auto probe = [&](const char *arg) {
             std::string text;
-            const auto code = trainer_process(tool.path, {arg}, directory, cancel, 10,
+            // Loading the CUDA DLLs for the first time can be slow on a busy disk.
+            const auto code = trainer_process(tool.path, {arg}, directory, cancel, tool.bundled ? 30 : 10,
                 [&](const char *data, size_t n) { append_log(text, data, n); });
             if (code || text.empty()) throw std::runtime_error(std::string(arg) + " failed (exit " +
                 std::to_string(code) + "). Check OpenSplat and its runtime libraries. " + text.substr(0, 400));

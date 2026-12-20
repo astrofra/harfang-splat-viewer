@@ -41,9 +41,9 @@ The command returns a JSON result with absolute file paths. Open `manifest.json`
 
 ## Train a capture
 
-1. Choose **File → Train with OpenSplat…**. The viewer checks the local executable and shows its version. Use **Locate OpenSplat…** to select another installation. You can also set `VIEWER_OPENSPLAT` to an absolute path before launching the viewer.
+1. Choose **File → Create Gaussian Splat…**. The full Windows build includes the training engine. To use a different executable, expand **Training engine** and choose **Locate OpenSplat…**, or set `VIEWER_OPENSPLAT` to an absolute path before launch.
 2. Select the **Project folder** containing a COLMAP, Nerfstudio, OpenSfM or OpenMVG reconstruction. COLMAP text and binary models are supported at the root, in `sparse/` or in `sparse/0/`. Select the parent of `images/`. Photographs alone require a separate reconstruction step. For a folder with multiple formats, select the layout to use.
-3. Use **Save PLY as…** to choose a new file outside the project. Check the image and point counts. The viewer stages a private copy and never trains on an open capture.
+3. Use **Save PLY as…** to choose a new file outside the project. Check the image and point counts. The viewer trains on a temporary working copy of the reconstruction. It removes the copy after training and leaves the source images and camera files unchanged.
 4. Choose **Quick check** for 2,000 iterations at half resolution and SH1, or **Defaults** for 30,000 iterations at original resolution and SH3. **Auto** lets OpenSplat select CUDA or MPS when available. Check the backend in the progress panel. **CPU** forces a slower CPU run. If memory runs out, increase **Image downscale** or lower **Gaussian budget**.
 5. Press **Start Training**. Keep navigating the current scene, open **Details** for the trainer log or choose **Cancel**. The application waits for a successful exit, verifies the PLY and builds a float preview before saving. Existing files are protected. If saving fails, use **Save As…** to retain verified output. Files above the import limits can only be saved unverified.
 
@@ -66,7 +66,7 @@ See [OpenSplat integration](OPENSPLAT.md) for accepted files, import budgets and
 5. Press **C** to switch between **Original** and **Optimized** at the same viewpoint. You can edit settings and still inspect the last completed result.
 6. Click **Export Optimized As…** or **Export Original As…**. Choose HGS2 to save the exact preview, or Gaussian PLY for float attributes and the antialiasing flag. Choose a new filename. The viewer verifies each export and protects existing files.
 
-File operations use private temporary storage. Keep disk space available for the source snapshot, intermediate PLY and HGS2 files. If loading or optimization fails, the last valid capture and result stay available. The [format table](ROADMAP.md#file-formats-in-version-10) lists the supported variants.
+File operations use temporary storage. Keep disk space available for the source snapshot, intermediate PLY and HGS2 files. If loading or optimization fails, the last valid capture and result stay available. The [format table](ROADMAP.md#file-formats-in-version-10) lists the supported variants.
 
 ## Controls
 

@@ -13,11 +13,11 @@ int main(int argc, char **argv) {
     auto arg = [&](int i) { return std::string(argv[i]); };
 #endif
     if (argc != 4 && argc != 5) {
-        std::cerr << "train_smoke <opensplat> <project> <new.ply> [cpu|full]\n";
+        std::cerr << "train_smoke <opensplat|-> <project> <new.ply> [cpu|full]\n";
         return 2;
     }
     viewer::TrainingRequest r;
-    r.executable = arg(1);
+    if (arg(1) != "-") r.executable = arg(1);
     r.project = arg(2);
     r.destination = arg(3);
     if (argc == 4 || arg(4) != "full") {
@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
         std::cerr << doc.error << "\n" << doc.recovery_file() << "\n" << status.log << std::endl;
         return 1;
     }
-    std::cout << status.version << " " << status.backend << " " << status.command << "\n"
+    std::cout << status.executable << "\n" << status.version << " " << status.backend << " " << status.command << "\n"
               << doc.training_summary << "\n" << doc.source_bytes << " bytes\n";
     return 0;
 }

@@ -2,6 +2,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <mach-o/dyld.h>
 #endif
 #include <foundation/dir.h>
 #include <foundation/path_tools.h>
@@ -10,8 +12,25 @@
 #include <cstdlib>
 #include <random>
 #include <stdexcept>
+#include <vector>
 
 namespace viewer {
+
+std::string application_directory() {
+#ifdef _WIN32
+    std::wstring path(32768, L'\0');
+    const DWORD size = GetModuleFileNameW(nullptr, &path[0], DWORD(path.size()));
+    if (size == 0 || size >= path.size()) return {};
+    path.resize(size);
+    return hg::GetFilePath(hg::wchar_to_utf8(path));
+#else
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> path(size);
+    if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
+    return hg::GetFilePath(hg::GetAbsolutePath(path.data()));
+#endif
+}
 
 std::string temp_root() {
 #ifdef _WIN32

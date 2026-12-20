@@ -4,17 +4,33 @@
 
 **Verification so far** · Windows x64 Release was built with Visual Studio 2026 and the installed HARFANG 3.4.0 SDK. MSVC compilation, DX11 asset compilation, desktop rendering, relocation and the [OpenSplat training checks](OPENSPLAT.md) passed.
 
-For a local Windows build from the parent directory using Visual Studio 2026, the following commands use the same SDK packages described below. Omit the optional trainer fallback for a portable build. OpenSplat and its runtime libraries stay in their own directory.
+## Full Windows build with CUDA
+
+The `windows-x64-full` preset adds training to the application. Start with the three HARFANG packages below, Visual Studio 2022, Git, Ninja on `PATH`, CUDA Toolkit 13.0 and an NVIDIA driver compatible with CUDA 13. From the viewer repository run
 
 ```powershell
-cmake -S harfang-splat-viewer -B build/splat-viewer-cmake -G "Visual Studio 18 2026" -A x64 `
-  -DCMAKE_CONFIGURATION_TYPES=Release -DBUILD_TESTING=ON -DVIEWER_GPU_TESTS=ON `
-  "-DCMAKE_INSTALL_PREFIX=$PWD/install/harfang-splat-viewer" `
-  "-DVIEWER_OPENSPLAT_DEFAULT=$PWD/install/opensplat/opensplat.exe"
-cmake --build build/splat-viewer-cmake --config Release --parallel
-ctest --test-dir build/splat-viewer-cmake -C Release --output-on-failure
-cmake --install build/splat-viewer-cmake --config Release --component viewer
+cmake --workflow --preset windows-x64-full
+cmake --install build/windows-x64-full --config Release --component viewer
+& ".\dist\windows-x64-full\harfang-splat-viewer.exe"
 ```
+
+The first configure downloads the LibTorch 2.10.0 cu130 and OpenCV 4.11.0 archives (about 2 GB) and verifies their SHA-256 hashes. The build checks out OpenSplat 1.2.2 at `2b90bb4` and builds its CUDA executable with Ninja. Keep space for the dependencies, build tree, installation and a temporary copy during the relocation test. The installed trainer adds about 2.7 GB.
+
+On Visual Studio 2026, CUDA 13.0 needs a compatible host compiler. For example, from the parent workspace, point the trainer at MSVC 14.44 while leaving the viewer on the default toolset. Adjust the toolset path to match the local installation.
+
+```powershell
+cmake -S harfang-splat-viewer -B build/splat-viewer-full -G "Visual Studio 18 2026" -A x64 `
+  -DCMAKE_CONFIGURATION_TYPES=Release -DBUILD_TESTING=ON -DVIEWER_GPU_TESTS=ON `
+  -DVIEWER_BUNDLE_OPENSPLAT=ON "-DCMAKE_INSTALL_PREFIX=$PWD/install/harfang-splat-viewer" `
+  "-DVIEWER_OPENSPLAT_MSVC_DIR=$PWD/deps/msvc-14.44/Contents/VC/Tools/MSVC/14.44.35207"
+cmake --build build/splat-viewer-full --config Release --parallel
+ctest --test-dir build/splat-viewer-full -C Release --output-on-failure
+cmake --install build/splat-viewer-full --config Release --component viewer
+```
+
+The build detects the first GPU's compute capability through `nvidia-smi`. To target another GPU or build on a host without one, set `-DVIEWER_OPENSPLAT_ARCH=89` for an RTX 4060 or supply the appropriate value for the target. Set `VIEWER_OPENSPLAT_JOBS` to limit compiler concurrency (default 3). For offline builds, point `VIEWER_OPENSPLAT_SOURCE_DIR` at a local checkout and `VIEWER_OPENSPLAT_DOWNLOAD_DIR` at a populated archive cache containing `libtorch-cu130.zip`, `libtorch-2.10.0-LICENSE.txt` and `opencv-4.11.0-windows.exe`.
+
+Move the entire installation folder together. The viewer finds `tools/opensplat/opensplat.exe` relative to its own executable. The worker's DLLs live next to it, and notices are under `licenses/OpenSplat/`. No separate trainer installation or global `PATH` changes are needed. See [licensing and distribution](OPENSPLAT.md#licensing-and-distribution) before publishing binaries. The lightweight `windows-x64` preset below keeps training dependencies out of the build.
 
 ## Build from a published SDK
 

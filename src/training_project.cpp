@@ -220,7 +220,7 @@ struct Project {
             if (!dir.empty()) break;
         }
         require(!dir.empty(), "Missing COLMAP cameras.bin or cameras.txt. Choose the root containing images/ and the model.");
-        if (!bin) info.warning = "COLMAP text will be converted to binary in the private copy. ";
+        if (!bin) info.warning = "COLMAP text will be converted to binary in a temporary working copy. ";
         const auto ext = bin ? ".bin" : ".txt";
         Records cameras(source(dir, std::string("cameras") + ext), staged("cameras.bin"), bin);
         const std::map<int, std::pair<std::string, int>> models{{0, {"SIMPLE_PINHOLE", 3}}, {1, {"PINHOLE", 4}},
@@ -429,7 +429,7 @@ ProjectInfo inspect_project(const TrainingRequest &r, const std::atomic<bool> &c
 
 void stage_project(const TrainingRequest &r, const std::string &target, const std::atomic<bool> &cancel) {
     ProjectInfo info;
-    require(hg::MkDir(target.c_str(), 0700), "Cannot create a private project folder.");
+    require(hg::MkDir(target.c_str(), 0700), "Cannot create the temporary working folder.");
     Project{r, info, cancel, resolved_path(r.project), target, {}}.process();
 }
 

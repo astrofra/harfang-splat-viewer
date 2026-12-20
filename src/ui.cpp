@@ -243,7 +243,7 @@ void TrainingDialog::draw(Document &doc, Action &action, float dpi, bool open) {
     auto &r = request;
     const auto size = ImGui::GetIO().DisplaySize;
     const auto alert = ImVec4(1.f, .75f, .4f, 1.f);
-    const char *title = "Train with OpenSplat";
+    const char *title = "Create Gaussian Splat";
     if (open && !doc.busy() && doc.recovery_file().empty()) {
         refresh = reprobe = true;
         ImGui::OpenPopup(title);
@@ -257,8 +257,6 @@ void TrainingDialog::draw(Document &doc, Action &action, float dpi, bool open) {
             ImGui::SameLine();
             ImGui::TextWrapped("%s", value.empty() ? "Select a path" : value.c_str());
         };
-        path("Locate OpenSplat...", tool.path, Action::locate_trainer);
-        if (!tool.version.empty()) ImGui::TextColored(accent, "OpenSplat %s", tool.version.c_str());
         path("Project folder...", r.project, Action::project_folder);
         path("Save PLY as...", r.destination, Action::training_output);
         if (project.layouts.size() > 1) {
@@ -319,7 +317,7 @@ void TrainingDialog::draw(Document &doc, Action &action, float dpi, bool open) {
         ImGui::Separator();
         ImGui::TextWrapped("Training can occupy the GPU for a long time. The image cache and actual splat count can grow.");
         if (project.output_bytes)
-            ImGui::TextDisabled("Staging %s   /   PLY %s   /   Preview %s", file_size(project.input_bytes).c_str(),
+            ImGui::TextDisabled("Working copy %s   /   PLY %s   /   Preview %s", file_size(project.input_bytes).c_str(),
                 file_size(project.output_bytes).c_str(), file_size(project.preview_bytes).c_str());
         std::string issue;
         if (check.valid() || refresh) issue = "Checking trainer and project...";
@@ -332,6 +330,16 @@ void TrainingDialog::draw(Document &doc, Action &action, float dpi, bool open) {
         if (!project.warning.empty()) ImGui::TextColored(alert, "%s", project.warning.c_str());
         if (!issue.empty()) ImGui::TextColored(alert, "%s", issue.c_str());
         ImGui::PopTextWrapPos();
+        if (!tool.version.empty()) {
+            ImGui::TextDisabled("OpenSplat %s%s", tool.version.c_str(), tool.bundled ? "  (included)" : "");
+        }
+        if (!tool.error.empty() || ImGui::CollapsingHeader("Training engine")) {
+            path("Locate OpenSplat...", tool.path, Action::locate_trainer);
+            if (!r.executable.empty() && ImGui::Button("Use default engine")) {
+                r.executable.clear();
+                refresh = reprobe = true;
+            }
+        }
         ImGui::EndChild();
         ImGui::BeginDisabled(!issue.empty() || r.destination.empty() || doc.busy());
         if (button("Start Training", true, 178 * dpi)) {
@@ -476,7 +484,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             ImGui::BeginDisabled(doc.busy());
             if (ImGui::MenuItem("Open...", shortcut)) action = Action::open;
             if (ImGui::MenuItem("Open Houseplant Sample")) action = Action::sample;
-            if (ImGui::MenuItem("Train with OpenSplat...", nullptr, false, doc.recovery_file().empty())) train = true;
+            if (ImGui::MenuItem("Create Gaussian Splat...", nullptr, false, doc.recovery_file().empty())) train = true;
             if (ImGui::MenuItem("Export As...", nullptr, false, capture != nullptr)) export_requested = true;
             if (ImGui::MenuItem("Close", nullptr, false, capture != nullptr)) action = Action::close;
             ImGui::EndDisabled();
@@ -549,7 +557,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::Spacing();
         if (ImGui::Button("Open Gaussian Splat...", {-1, 0})) action = Action::open;
         if (ImGui::Button("Open Houseplant Sample", {-1, 0})) action = Action::sample;
-        if (ImGui::Button("Train with OpenSplat...", {-1, 0})) train = true;
+        if (ImGui::Button("Create Gaussian Splat...", {-1, 0})) train = true;
         ImGui::End();
     }
 

@@ -14,6 +14,14 @@
         "BUILD_TESTING": true,
         "VIEWER_GPU_TESTS": true
       }
+    },
+    {
+      "name": "windows-x64-full",
+      "inherits": "windows-x64",
+      "displayName": "Windows x64 · Direct3D 11 + OpenSplat CUDA · Release",
+      "binaryDir": "${sourceDir}/build/windows-x64-full",
+      "installDir": "${sourceDir}/dist/windows-x64-full",
+      "cacheVariables": { "VIEWER_BUNDLE_OPENSPLAT": true }
     }
   ],
   "buildPresets": [
@@ -21,6 +29,11 @@
       "name": "windows-x64",
       "configurePreset": "windows-x64",
       "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-full",
+      "inherits": "windows-x64",
+      "configurePreset": "windows-x64-full"
     }
   ],
   "testPresets": [
@@ -30,6 +43,11 @@
       "configuration": "Release",
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "windows-x64-full",
+      "inherits": "windows-x64",
+      "configurePreset": "windows-x64-full"
     }
   ],
   "workflowPresets": [
@@ -39,6 +57,14 @@
         { "type": "configure", "name": "windows-x64" },
         { "type": "build", "name": "windows-x64" },
         { "type": "test", "name": "windows-x64" }
+      ]
+    },
+    {
+      "name": "windows-x64-full",
+      "steps": [
+        { "type": "configure", "name": "windows-x64-full" },
+        { "type": "build", "name": "windows-x64-full" },
+        { "type": "test", "name": "windows-x64-full" }
       ]
     }
   ]

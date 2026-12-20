@@ -31,6 +31,7 @@ struct ProjectInfo {
 
 struct Trainer {
     std::string path, version, help, error;
+    bool bundled = false;
 };
 
 struct TrainingStatus {

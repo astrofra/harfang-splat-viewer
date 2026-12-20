@@ -159,7 +159,8 @@ int64_t trainer_process(const std::string &exe, const std::vector<std::string> &
     bool exited = false;
     for (;;) {
         if (cancel) throw std::runtime_error("Canceled.");
-        if (timeout && Clock::now() >= deadline) throw std::runtime_error("OpenSplat probe timed out after ten seconds.");
+        if (timeout && Clock::now() >= deadline)
+            throw std::runtime_error("OpenSplat probe timed out after " + std::to_string(timeout) + " seconds.");
         const size_t n = child.read_chunk(buffer, sizeof(buffer));
         if (n) receive(buffer, n);
         else if (exited) return code;

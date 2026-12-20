@@ -89,6 +89,17 @@ static int trainer(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--check-bundled") {
+        std::atomic<bool> stop{false};
+        const auto tool = probe_trainer({}, stop);
+        if (!tool.bundled || !tool.error.empty()) {
+            std::cerr << "Bundled OpenSplat probe failed: " << tool.path << " " << tool.error << "\n";
+            return 1;
+        }
+        check_options(tool, {});
+        std::cout << tool.path << " " << tool.version << "\n";
+        return 0;
+    }
     if (argc > 1 && (std::string(argv[1]) == "project" || argv[1][0] == '-')) return trainer(argc, argv);
     if (argc != 2) return 2;
     Document doc("");

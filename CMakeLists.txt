@@ -56,6 +56,10 @@ endif()
 
 include(cmake/Assets.cmake)
 include(cmake/Reducer.cmake)
+option(VIEWER_BUNDLE_OPENSPLAT "Build and install OpenSplat with its Windows CUDA runtime" OFF)
+if(VIEWER_BUNDLE_OPENSPLAT)
+    include(cmake/OpenSplat.cmake)
+endif()
 add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp src/navigation.h
     src/opensplat.cpp src/opensplat.h src/trainer_process.cpp src/trainer_process.h
     src/training_files.cpp src/training_files.h src/training_project.cpp
@@ -65,13 +69,16 @@ add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp 
 target_include_directories(viewer_core PUBLIC src)
 target_link_libraries(viewer_core PUBLIC hg::engine Threads::Threads)
 set(VIEWER_OPENSPLAT_DEFAULT "" CACHE FILEPATH "Optional local trainer fallback after VIEWER_OPENSPLAT and PATH")
-if(VIEWER_OPENSPLAT_DEFAULT)
+if(VIEWER_OPENSPLAT_DEFAULT AND NOT VIEWER_BUNDLE_OPENSPLAT)
     target_compile_definitions(viewer_core PRIVATE VIEWER_OPENSPLAT_DEFAULT="${VIEWER_OPENSPLAT_DEFAULT}")
 endif()
 add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h)
 target_link_libraries(${viewer} PRIVATE viewer_core)
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
 add_dependencies(${viewer} viewer_assets viewer_reducer)
+if(VIEWER_BUNDLE_OPENSPLAT)
+    add_dependencies(${viewer} viewer_opensplat)
+endif()
 
 if(APPLE)
     set(icon "${CMAKE_CURRENT_BINARY_DIR}/harfang-splat-viewer.icns")
@@ -139,6 +146,9 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(train_smoke EXCLUDE_FROM_ALL tests/train_smoke.cpp)
     target_link_libraries(train_smoke PRIVATE viewer_core)
+    if(VIEWER_BUNDLE_OPENSPLAT)
+        add_dependencies(train_smoke viewer_opensplat)
+    endif()
     set_target_properties(train_smoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
     add_executable(training_tests tests/training_tests.cpp)
     target_link_libraries(training_tests PRIVATE viewer_core)
@@ -178,6 +188,7 @@ if(BUILD_TESTING)
         "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"
         "-Dname=$<TARGET_FILE_NAME:${viewer}>" "-Dgpu=${VIEWER_GPU_TESTS}"
         "-Ddlls=${runtime_files}" "-Dproducts=${products}"
+        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" "-Dprobe=$<TARGET_FILE:training_tests>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstalled.cmake")
-    set_tests_properties(installed_viewer PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    set_tests_properties(installed_viewer PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
 endif()

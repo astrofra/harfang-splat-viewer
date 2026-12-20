@@ -29,6 +29,21 @@ else()
     set(resources "${package}")
     set(helper "${package}/tools/gauss_simplify.exe")
     file(GLOB openmp "${package}/tools/vcomp*.dll")
+    if(trainer)
+        foreach(required tools/opensplat/opensplat.exe tools/opensplat/torch_cuda.dll
+                tools/opensplat/opencv_world4110.dll tools/opensplat/cudart64_13.dll
+                licenses/OpenSplat/OpenSplat-LICENSE.txt licenses/OpenSplat/LibTorch-LICENSE.txt
+                licenses/OpenSplat/OpenCV-LICENSE.txt licenses/OpenSplat/CUDA-EULA.txt)
+            if(NOT EXISTS "${package}/${required}")
+                message(FATAL_ERROR "Missing installed trainer file: ${required}")
+            endif()
+        endforeach()
+        # Exercise the viewer's resolver from the relocated app, with no developer paths.
+        file(COPY_FILE "${probe}" "${package}/probe.exe")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env --unset=VIEWER_OPENSPLAT
+            "PATH=$ENV{SystemRoot}/System32" "${package}/probe.exe" --check-bundled
+            WORKING_DIRECTORY "${scratch}" TIMEOUT 75 COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     foreach(dll IN LISTS dlls)
         if(NOT EXISTS "${package}/${dll}")
             message(FATAL_ERROR "Missing installed SDK dependency: ${dll}")

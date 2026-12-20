@@ -94,7 +94,7 @@ The toolbar and **View → Inertia** share one session setting, enabled at launc
 
 ```text
  PLY / SPLAT / SPZ ── SDK import ─────────────► original.hgs (float32)
- Existing HGS2 ────── private copy ───────────► original.hgs (unchanged)
+ Existing HGS2 ────── working copy ───────────► original.hgs (unchanged)
  Original ─────────── GaussSimplify / Uniform ► optimized.hgs (selected storage)
  Selected version ─── copy or PLY writer ─────► verified export
 ```

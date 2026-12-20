@@ -1,13 +1,13 @@
 # Train a Gaussian splat with OpenSplat
 
-**Status** · Implemented in **File → Train with OpenSplat…**. The [desktop guide](GUIDE.md#train-a-capture) covers setup, training and inspection. The optional CMake cache entry `VIEWER_OPENSPLAT_DEFAULT` provides a machine-specific absolute fallback after the session selection, environment override and PATH. It does not install or link the trainer.
+**Status** · **File → Create Gaussian Splat…** opens the [training dialog](GUIDE.md#train-a-capture). The [full Windows build](WINDOWS.md#full-windows-build-with-cuda) builds and installs OpenSplat alongside the viewer. The lightweight build can use a separate executable.
 
-Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as an optional local executable. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer. The renderer, shader package and `--render` job format stay unchanged.
+Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as a local worker process. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer. The renderer, shader package and `--render` job format stay unchanged.
 
 The starting point is a set of images with known camera poses, intrinsics and sparse 3D points. A folder of photographs alone needs a structure-from-motion step in another tool first. An open splat is never used as training input.
 
 ```text
-Prepared project → private copy → OpenSplat process → result.ply
+Prepared project → working copy → OpenSplat process → result.ply
                                                          ↓
                                        SDK import and preview checks
                                            ↙                     ↘
@@ -18,7 +18,7 @@ Prepared project → private copy → OpenSplat process → result.ply
 
 ## What the user does
 
-1. Choose **Train with OpenSplat…** with or without a capture open. Show the detected executable and version, **Locate OpenSplat…**, a **Project folder** picker and a **Save PLY as…** picker. Suggest `<project>-opensplat.ply` outside the input tree. Require a new filename. Canceling setup leaves the document alone.
+1. Choose **Create Gaussian Splat…** with or without a capture open. Start with **Project folder** and **Save PLY as…**. Show the version and whether the engine is included. Put **Locate OpenSplat…** under **Training engine** and expose it directly on detection failure. Suggest `<project>-opensplat.ply` outside the input tree. Require a new filename. Canceling setup leaves the document alone.
 2. Show the detected project type, missing inputs, settings and estimated working space. Explain that training can occupy the GPU for a long time. **Start Training** freezes the settings and closes the modal. Editing a field, dropping a file or opening a render job never launches training.
 3. Keep the current view interactive. Show the phase, elapsed time, backend, last reported iteration and loss, **Details** and **Cancel**. Keep the controls accessible even with the inspector hidden or no document open. While busy, disable training, opening or closing a document, optimization and export across menus, shortcuts and drag-and-drop.
 4. On success, show the saved path, elapsed time, actual count and SH degree. Frame the trained capture as **Original**. Clear the previous **Optimized** version and reset the reduction settings. The existing [optimization and comparison workflow](OPTIMIZATION.md) and [render jobs](RENDER_JOBS.md) work on the result. **Export As…** creates a derivative and leaves OpenSplat's original PLY and iteration comment intact.
@@ -31,13 +31,13 @@ Follow OpenSplat's [project detection order](https://github.com/WebODM/OpenSplat
 | Project | Required contents and checks |
 | --- | --- |
 | [Nerfstudio](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/nerfstudio.cpp) | `transforms.json` with `camera_model`, calibrated `frames`, image paths and a nonempty `ply_file_path` pointing to the colored sparse cloud. |
-| [COLMAP](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/colmap.cpp) | `images/` plus matching `cameras`, `images` and `points3D` files in [binary or text format](https://colmap.github.io/format.html) at the root, under `sparse/0/` or under `sparse/`. The private binary model contains calibrated cameras, poses and colored seeds. The trainer ignores observation tracks, so staged records have empty tracks. |
+| [COLMAP](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/colmap.cpp) | `images/` plus matching `cameras`, `images` and `points3D` files in [binary or text format](https://colmap.github.io/format.html) at the root, under `sparse/0/` or under `sparse/`. The temporary binary model contains calibrated cameras, poses and colored seeds. The trainer ignores observation tracks, so staged records have empty tracks. |
 | [OpenSfM](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensfm.cpp) | `reconstruction.json` and `image_list.txt` at the root or together under `opensfm/`, with images, shots, cameras and points. Warn when OpenSplat will use only the first reconstruction. |
 | [OpenMVG](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/openmvg.cpp#L226-L252) | `sfm_data.json`, `colorized.ply` and images resolved from `root_path`. Rewrite the staged JSON's image root relative to the child's working directory. |
 
-Start with self-contained folders. Resolve referenced paths against the appropriate metadata directory, check readability and preserve subdirectories. Reject paths escaping the selected tree, including through links. Rebase internal absolute references in private copies only. Report missing images, empty point sets and unsupported camera models by name where possible. OpenSplat performs the final reconstruction and image checks. Support extracted ODX data when it matches a listed layout. Direct archive extraction is deferred.
+Start with self-contained folders. Resolve referenced paths against the appropriate metadata directory, check readability and preserve subdirectories. Reject paths escaping the selected tree, including through links. Rebase internal absolute references only in the temporary working copy. Report missing images, empty point sets and unsupported camera models by name where possible. OpenSplat performs the final reconstruction and image checks. Support extracted ODX data when it matches a listed layout. Direct archive extraction is deferred.
 
-**Protect the input tree.** OpenSplat derives its [cache parent from the input path](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensplat.cpp#L78-L89) and [cleans up stale cache directories there](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/image_store.cpp#L14-L34). Setting `-o` alone leaves this behavior in place. Create a fresh [WorkDirectory](../src/work_directory.cpp) under the destination's parent, outside the input tree. Stage files in its `project/` subdirectory using copy-on-write clones where available and cancellable copies otherwise. Include matching masks when enabled. Use the private directory as the child's working directory.
+**Protect the input tree.** OpenSplat derives its [cache parent from the input path](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensplat.cpp#L78-L89) and [cleans up stale cache directories there](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/image_store.cpp#L14-L34). Setting `-o` alone leaves this behavior in place. Create a fresh [WorkDirectory](../src/work_directory.cpp) under the destination's parent, outside the input tree. Stage files in its `project/` subdirectory using copy-on-write clones where available and cancellable copies otherwise. Include matching masks when enabled. Use the temporary working directory as the child's working directory.
 
 ```text
 destination/
@@ -52,9 +52,9 @@ Check free space for staged inputs, the estimated PLY and temporary HGS2 on thei
 
 ## Executable and settings
 
-Use the [OpenSplat 1.2.2 command line at revision `2b90bb4`](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensplat.cpp#L22-L113) as the reference. Keep OpenSplat optional and installed separately. Resolve the session's explicit selection, then an absolute `VIEWER_OPENSPLAT` override, then `opensplat` or `opensplat.exe` on `PATH`. Skip relative search entries and the project directory. Show an invalid explicit path instead of silently choosing another executable.
+Use the [OpenSplat 1.2.2 command line at revision `2b90bb4`](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/opensplat.cpp#L22-L113) as the reference. Resolve the session's explicit selection, then an absolute `VIEWER_OPENSPLAT` override, the included engine relative to the application, and finally `opensplat` or `opensplat.exe` on `PATH`. Lightweight builds may specify `VIEWER_OPENSPLAT_DEFAULT` as a final absolute fallback. Skip relative search entries and the project directory. Show an invalid explicit path instead of silently choosing another executable.
 
-Probe `--version` and `--help` off the UI thread with a ten-second timeout per probe. Accept a git suffix in the version. Check the flags required by the selected settings, since builds can differ. Report missing libraries, unavailable options and launch errors in the training dialog. Ordinary viewer startup and use must work without the tool.
+Probe `--version` and `--help` off the UI thread with a timeout of 30 seconds per probe for the included CUDA runtime and 10 seconds for external executables. Accept a git suffix in the version. Check the flags required by the selected settings, since builds can differ. Report missing libraries, unavailable options and launch errors in the training dialog. Ordinary viewer startup and use must work without the tool.
 
 | Control | Viewer default | Mapping and validation |
 | --- | --- | --- |
@@ -66,13 +66,19 @@ Probe `--version` and `--help` off the UI thread with a ten-second timeout per p
 | Coordinates | Preserve project coordinates | **Center and rescale** adds `--center`. This changes saved positions and scales. Framing the viewport never changes them. |
 | Use image masks | On | Preserve [automatic mask discovery](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/input_data.cpp#L43-L62). Off adds `--no-masks`. |
 
-The default invocation below runs inside the private directory. Always specify a lowercase `.ply` destination. Leave periodic saves off. The application passes validated arguments directly, without a shell or a free-form options field.
+The default invocation below runs inside the temporary working directory. Always specify a lowercase `.ply` destination. Leave periodic saves off. The application passes validated arguments directly, without a shell or a free-form options field.
 
 ```sh
 opensplat project -o result.ply -n 30000 -d 1 --sh-degree 3 --max-gaussians 1000000
 ```
 
-Keep LibTorch, OpenCV and the compute runtime in the [trainer installation](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/CMakeLists.txt). The [C++14 viewer build](INTEGRATION_SDK.md) must still build and install offline without them. Test MPS and CPU on macOS ARM64, CUDA and CPU on Windows x64. HARFANG continues to render with Metal or Direct3D 11. Before any future bundling, review the [OpenSplat AGPLv3 license](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/LICENSE.txt), the [viewer GPLv3 license](../LICENSE), dependency notices, redistribution terms and platform signing.
+The [CMake integration](../cmake/OpenSplat.cmake) uses a separate build tree for the trainer. The viewer stays C++14 and uses Direct3D 11 on Windows or Metal on macOS. LibTorch, OpenCV and CUDA stay beside the trainer in `tools/opensplat/`. The lightweight build works offline with just the [HARFANG packages](INTEGRATION_SDK.md). On macOS, supply an external MPS or CPU build.
+
+### Licensing and distribution
+
+The [viewer](../LICENSE) uses GPLv3 and [OpenSplat](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/LICENSE.txt) uses AGPLv3. They communicate through command-line arguments, logs and project/PLY files. Sections 5 and 13 address independent programs shipped together and GPLv3/AGPLv3 combinations respectively.
+
+The full build is for local use. It stages upstream notices under `licenses/OpenSplat/`. Before publishing binaries, provide the corresponding sources and build scripts for the covered versions under section 6, check third-party notices and verify redistribution rights for each bundled library. Review the [CUDA 13.0 agreement and component list](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html) and the [cuDNN 9.12 agreement](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.12.0/reference/eula.html) separately, including their restrictions on open source licensing. The install step alone does not establish redistribution rights.
 
 ## Execution and cancellation
 
@@ -85,7 +91,7 @@ Show **Checking project → Preparing files → Preprocessing images → Trainin
 
 ## Verify, save and open
 
-1. Require a normal exit with code zero and a new, nonempty regular `result.ply` in the private directory. Ignore filenames printed in logs. The upstream [PLY writer](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/model.cpp#L661-L747) can report completion without checking stream errors. A success message alone cannot establish file integrity.
+1. Require a normal exit with code zero and a new, nonempty regular `result.ply` in the temporary working directory. Ignore filenames printed in logs. The upstream [PLY writer](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/model.cpp#L661-L747) can report completion without checking stream errors. A success message alone cannot establish file integrity.
 2. Reuse [`read_splats`](../src/splat_io.cpp) and the public SDK's full Gaussian PLY import. Expect binary little-endian float32 positions, zero normals, three DC values, channel-major `f_rest_*`, logit opacity, logarithmic scales and WXYZ rotation. Let the SDK decode and normalize quaternions once. Preserve the trainer's coordinate frame. Reject a zero count, incomplete payload, invalid values or a stored SH degree different from the request.
 3. Reuse the opening path to encode a separate `preview.hgs` with `write_hgs(data, path, false)`. Check [`Capture::prepare`](../src/capture.cpp), bounds, count and SH degree. Keep its backing folder alive for lazy reads. Release CPU data before installing the scene.
 4. On the main thread, `Document::poll` checks cancellation and uses [`publish`](../src/work_directory.cpp) to move the trainer's original bytes to the chosen path without replacement. Only then attach the prepared capture, set `path` and `source_bytes` from the saved PLY and report `Operation::opening` so the existing window title and camera logic runs. Never pass the result through GaussSimplify or the viewer's PLY writer during this operation.
@@ -113,7 +119,7 @@ If verification succeeded but preview creation or publication failed, retain the
 | 3 · Real training | On each target platform run the quick check below on a small known reconstruction. Record trainer version, device, elapsed time, peak memory, count, SH and PLY size. Test paths with spaces and accents, failure to allocate GPU memory and a CPU run. Confirm a read-only project and its parent stay unchanged. |
 | 4 · Viewer regression | Reopen the saved PLY after restarting without OpenSplat. Compare fixed views, asymmetric landmarks, colors and bounds against a direct open of the trainer output. Optimize, compare with **C**, export HGS2 and PLY, then reopen both. Verify the original PLY is byte-identical to the trainer output. |
 
-**Integrated check** · CTest runs `training` with a fake trainer and no GPU requirement. Build the optional `train_smoke` target with tests enabled to exercise the same document worker with real data. Pass absolute paths to the trainer, project and a new PLY. Append `full` for the defaults or `cpu` for a three-step CPU test. Without either argument it runs the quick preset. This developer executable is excluded from installation.
+**Integrated check** · CTest runs `training` with a fake trainer and no GPU requirement. Build the optional `train_smoke` target with tests enabled to exercise the same document worker with real data. Use `-` for automatic engine detection or pass an absolute path to the executable, followed by absolute paths to the project and a new PLY. The full build also tests the included engine after relocating the installation with only the Windows system directory on `PATH`. Append `full` for the defaults or `cpu` for a three-step CPU test. Without either argument it runs the quick preset. This developer executable is excluded from installation.
 
 **Manual quick check.** In a fresh directory, place a copy of a prepared reconstruction in `project/`, for example the extracted Banana dataset from the [upstream run instructions](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/README.md#run). Set `VIEWER_OPENSPLAT` and `viewer` to absolute executable paths. This exercises file exchange independently of the UI.
 

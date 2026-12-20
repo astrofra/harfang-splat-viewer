@@ -4,6 +4,7 @@
 
 namespace viewer {
 
+std::string application_directory();
 std::string temp_root();
 bool publish(const std::string &from, const std::string &to);
 

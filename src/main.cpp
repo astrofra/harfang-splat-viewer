@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "render_job.h"
+#include "work_directory.h"
 
 #include <engine/assets.h>
 #include <engine/compute.h>
@@ -19,9 +20,7 @@
 #include <thread>
 #include <vector>
 
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#else
+#ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
 #include <cstdio>
@@ -49,18 +48,12 @@ void startup_error(const std::string &message, bool smoke) {
 }
 
 std::string asset_directory() {
+    const auto directory = application_directory();
+    if (directory.empty()) return {};
 #ifdef __APPLE__
-    uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);
-    std::vector<char> path(size);
-    if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
-    return hg::PathJoin(hg::GetFilePath(hg::GetAbsolutePath(path.data())), "../Resources/assets_compiled");
+    return hg::PathJoin(directory, "../Resources/assets_compiled");
 #else
-    std::wstring path(32768, L'\0');
-    const DWORD size = GetModuleFileNameW(nullptr, &path[0], DWORD(path.size()));
-    if (size == 0 || size >= path.size()) return {};
-    path.resize(size);
-    return hg::PathJoin(hg::GetFilePath(hg::wchar_to_utf8(path)), "assets_compiled");
+    return hg::PathJoin(directory, "assets_compiled");
 #endif
 }
 
