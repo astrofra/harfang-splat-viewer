@@ -172,8 +172,8 @@ void navigate(Camera &camera, const hg::iRect &rect, CameraDrag &drag, const hg:
     const float dy = drag.active() ? -drag.mouse.DtY() * mouse_scale.y : 0.f;
     const float wheel = (in_view || drag.active()) ? drag.mouse.WheelDelta() : 0.f;
     const bool rotate = drag.active() && (fly || drag.button == hg::MB_0);
-    Gesture input{camera.colmap_view ? w - x : x, y, camera.colmap_view ? -dx : dx, dy, wheel,
-        w, h, rotate, drag.active() && !rotate};
+    Gesture input{x, y, dx, dy, wheel, w, h, rotate, drag.active() && !rotate};
+    input.map_from_screen(camera.colmap_view, fly);
     if (fly) input.move = fly_movement(keys, camera.colmap_view);
     else if (camera.motion.orbit_mode() == OrbitMode::trackball) {
         draw_trackball_guide(rect, input, dpi);

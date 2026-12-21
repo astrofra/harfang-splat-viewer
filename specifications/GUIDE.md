@@ -89,7 +89,7 @@ File operations use temporary storage. Keep disk space available for the source 
 
 Choose **Turntable (Y up)** or **Turntable (Z up)** to keep the horizon level. Drag horizontally to orbit the selected world axis and vertically to change elevation. The camera stops just short of each pole. Switching modes keeps the pivot and distance. The selector is also available under **View → Orbit mode** in narrow windows.
 
-Start a drag inside the 3D view to orbit, pan or look around in Fly. The pointer disappears while you drag, so you can keep moving past the edge of the window or screen. Release the mouse button or press **Esc** to restore the pointer at the starting position. Switching to another application also releases the pointer.
+Start a drag inside the 3D view to orbit, pan or look around in Fly. Drag up to rotate the front of the subject upward, pan up or look up in Fly. The pointer disappears while you drag, so you can keep moving past the edge of the window or screen. Release the mouse button or press **Esc** to restore the pointer at the starting position. Switching to another application also releases the pointer.
 
 **Inertia** starts enabled. Orbit and pan ease into a drag and coast briefly on release. The wheel moves smoothly towards the requested distance. Reverse the wheel to cancel pending travel. Turn inertia off for direct tracking and immediate stops. Framing, resetting the view and losing window focus clear any remaining motion.
 

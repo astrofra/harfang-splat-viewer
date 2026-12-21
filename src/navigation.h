@@ -13,6 +13,7 @@ struct Gesture {
     bool orbit, pan;
     hg::Vec3 move = hg::Vec3::Zero;
 
+    void map_from_screen(bool flip_x, bool flying);
     void anchor_orbit();
     float trackball_radius() const;
     float ring_opacity(float dpi) const;

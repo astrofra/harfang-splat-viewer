@@ -44,6 +44,22 @@ hg::Vec3 rotation_vector(const hg::Quaternion &previous, const hg::Quaternion &c
 
 } // namespace
 
+void Gesture::map_from_screen(bool flip_x, bool flying) {
+    // COLMAP views mirror the horizontal projection.
+    if (flip_x) {
+        x = width - x;
+        dx = -dx;
+    }
+
+    // Orbit and pan move the subject in camera space (+Y up). Reflect both
+    // the trackball anchor and its delta so drags near the rim roll correctly.
+    // Fly uses screen-space pitch (+Y down).
+    if (!flying) {
+        y = height - y;
+        dy = -dy;
+    }
+}
+
 float Gesture::trackball_radius() const {
     return 0.4f * std::min(width, height);
 }

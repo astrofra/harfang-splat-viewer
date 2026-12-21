@@ -64,6 +64,40 @@ int main() {
     CHECK(near(sphere.camera.orientation.y, 12.f / 240.f));
     CHECK(near(sphere.camera.distance, 3.f) && sphere.camera.target == hg::Vec3::Zero);
 
+    // At the center of the viewport, the front of the subject follows the
+    // screen drag. Check both orbit axes and pan in each mode.
+    for (auto mode : {viewer::OrbitMode::trackball, viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
+        for (bool inertia : {false, true}) {
+            for (bool panning : {false, true}) {
+                for (float dy : {-6.f, 6.f}) {
+                    viewer::Camera view;
+                    view.motion.set_orbit(view.orbit, mode);
+                    view.frame(800.f / 600.f, true);
+                    const auto front = view.orbit.target - hg::Rotate(view.orbit.orientation, hg::Vec3::Front) * .5f;
+                    viewer::Gesture drag{400, 300, 0, dy, 0, 800, 600, !panning, panning};
+                    drag.map_from_screen(false, false);
+                    if (!panning && mode == viewer::OrbitMode::trackball) drag.anchor_orbit();
+                    for (int i = 0; i < 4; ++i)
+                        view.motion.update(view.orbit, drag, 1.f / 60.f, inertia, view.fov);
+                    const auto eye = hg::GetT(view.orbit.ComputeWorld());
+                    const auto local = hg::Rotate(hg::Inverse(view.orbit.orientation), front - eye);
+                    CHECK(local.y * dy < 0.f && near(local.x, 0.f));
+                }
+            }
+        }
+    }
+
+    // Dragging right along the top edge rolls the subject clockwise.
+    viewer::Gesture rim_drag{400, 60, 8, 0, 0, 800, 600, true, false};
+    rim_drag.map_from_screen(false, false);
+    rim_drag.anchor_orbit();
+    Fixture roll;
+    roll.step(rim_drag, 2, false);
+    CHECK(roll.camera.orientation.z > 0.f);
+    auto look = orbit;
+    look.map_from_screen(true, true);
+    CHECK(look.dx == -orbit.dx && look.dy == orbit.dy);
+
     for (auto mode : {viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
         const auto up = mode == viewer::OrbitMode::turntable_y ? hg::Vec3::Up : hg::Vec3::Front;
         for (bool inertia : {false, true}) {
