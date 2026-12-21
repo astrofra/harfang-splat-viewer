@@ -102,10 +102,12 @@ struct CameraDrag {
     hg::Mouse mouse;
     int button = -1, x = 0, y = 0;
     bool restore_pending = false;
+    bool click_pending = false;
 
     bool active() const { return button >= 0; }
 
-    void release() {
+    void release(bool completed = false) {
+        if (!completed) click_pending = false;
         if (!active() && !restore_pending) return;
         button = -1;
         // GLFW frees the cursor on blur. HARFANG can restore normal mode
@@ -120,7 +122,10 @@ struct CameraDrag {
         if (!active()) return mouse.GetState();
         // ImGui sees a stationary pointer through the release frame. Only
         // the camera consumes relative motion and scrolling during a drag.
-        if (!mouse.Down(button)) release();
+        // A quick drag followed by a click looks like a double-click to ImGui.
+        if (std::hypot(mouse.X() - x, mouse.Y() - y) >= ImGui::GetIO().MouseDragThreshold)
+            click_pending = false;
+        if (!mouse.Down(button)) release(true);
         hg::MouseState pointer{};
         pointer.x = x;
         pointer.y = y;
@@ -132,6 +137,7 @@ struct CameraDrag {
         else if (mouse.Pressed(hg::MB_1)) button = hg::MB_1;
         else if (!fly && mouse.Pressed(hg::MB_2)) button = hg::MB_2;
         else return;
+        click_pending = button == hg::MB_0;
         x = mouse.X();
         y = mouse.Y();
         hg::DisableCursor();
@@ -139,7 +145,7 @@ struct CameraDrag {
 };
 
 void navigate(Camera &camera, const hg::iRect &rect, CameraDrag &drag, const hg::Vec2 &mouse_scale,
-        const hg::KeyboardState &keys, bool active, float seconds, bool inertia) {
+        const hg::KeyboardState &keys, bool active, float seconds, bool inertia, float dpi) {
     const auto &io = ImGui::GetIO();
     const float x = io.MousePos.x - rect.sx, y = io.MousePos.y - rect.sy;
     const float w = float(hg::GetWidth(rect)), h = float(hg::GetHeight(rect));
@@ -152,7 +158,16 @@ void navigate(Camera &camera, const hg::iRect &rect, CameraDrag &drag, const hg:
         camera.motion.interrupt();
         return;
     }
-    if (in_view && !drag.active()) drag.begin(fly);
+    if (!drag.active()) {
+        if (!in_view) drag.click_pending = false;
+        else if (drag.click_pending && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            drag.click_pending = false;
+            camera.frame(w / h, true);
+            return;
+        } else {
+            drag.begin(fly);
+        }
+    }
     const float dx = drag.active() ? drag.mouse.DtX() * mouse_scale.x : 0.f;
     const float dy = drag.active() ? -drag.mouse.DtY() * mouse_scale.y : 0.f;
     const float wheel = (in_view || drag.active()) ? drag.mouse.WheelDelta() : 0.f;
@@ -160,7 +175,10 @@ void navigate(Camera &camera, const hg::iRect &rect, CameraDrag &drag, const hg:
     Gesture input{camera.colmap_view ? w - x : x, y, camera.colmap_view ? -dx : dx, dy, wheel,
         w, h, rotate, drag.active() && !rotate};
     if (fly) input.move = fly_movement(keys, camera.colmap_view);
-    else if (rotate) input.anchor_orbit();
+    else if (camera.motion.orbit_mode() == OrbitMode::trackball) {
+        draw_trackball_guide(rect, input, dpi);
+        if (rotate) input.anchor_orbit();
+    }
     camera.motion.update(camera.orbit, input, seconds, inertia, camera.fov);
 }
 
@@ -336,6 +354,13 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 camera.frame(aspect, action != Action::frame);
             else if (action == Action::toggle_fly) camera.motion.toggle_fly(camera.orbit);
             if (options.smoke) {
+                if (frames == 5 && !options.screenshot.empty()) {
+                    const float width = float(hg::GetWidth(rect)), height = float(hg::GetHeight(rect));
+                    Gesture hover{width * .5f, height * .5f, 0, 0, 0, width, height, false, false};
+                    hover.x += hover.trackball_radius();
+                    draw_trackball_guide(rect, hover, ui.dpi);
+                }
+                if (frames == 10) camera.motion.set_orbit(camera.orbit, OrbitMode::turntable_y);
                 if (frames == 13) camera.motion.toggle_fly(camera.orbit);
                 const bool rotating = frames == 6 || frames == 7 || frames >= 13;
                 camera.motion.update(camera.orbit, {320, 180, 35, 18, frames == 9 ? 1.f : 0.f,
@@ -344,7 +369,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
             } else {
-                navigate(camera, rect, drag, mouse_scale, keyboard.GetState(), can_navigate, hg::time_to_sec_f(elapsed), ui.inertia);
+                navigate(camera, rect, drag, mouse_scale, keyboard.GetState(), can_navigate, hg::time_to_sec_f(elapsed), ui.inertia, ui.dpi);
             }
 
             capture->scene.canvas.color = {gray, gray, gray};

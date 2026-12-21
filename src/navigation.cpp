@@ -44,16 +44,35 @@ hg::Vec3 rotation_vector(const hg::Quaternion &previous, const hg::Quaternion &c
 
 } // namespace
 
+float Gesture::trackball_radius() const {
+    return 0.4f * std::min(width, height);
+}
+
+float Gesture::ring_opacity(float dpi) const {
+    if (pan || dpi <= 0.f || trackball_radius() < 12.f * dpi) return 0.f;
+    if (orbit) return 0.75f;
+    const float distance = std::hypot(x - width * .5f, y - height * .5f);
+    const float gap = std::abs(distance - trackball_radius());
+    const float band = std::min(40.f * dpi, trackball_radius() * .25f);
+    const float t = std::max(0.f, 1.f - gap / band);
+    return .85f * t * t * (3.f - 2.f * t);
+}
+
 void Gesture::anchor_orbit() {
     // Sample each delta around the press point, leaving room inside the
     // arcball. Projecting both ends onto the rim would stall radial drags.
     const float cx = width * 0.5f, cy = height * 0.5f;
     const float ax = x - cx, ay = y - cy;
-    const float radius = 0.8f * std::min(cx, cy);
+    const float radius = trackball_radius();
     if (radius <= 0.f) return;
-    const float scale = radius / std::max(radius, std::sqrt(ax * ax + ay * ay));
-    x = cx + ax * scale + dx * 0.5f;
-    y = cy + ay * scale + dy * 0.5f;
+    const float anchor_limit = 0.8f * radius;
+    const float scale = anchor_limit / std::max(anchor_limit, std::hypot(ax, ay));
+
+    // HARFANG inscribes its sphere in the supplied rectangle. For this
+    // rotation only, use the guide's bounding square as the input viewport.
+    width = height = 2.f * radius;
+    x = radius + ax * scale + dx * 0.5f;
+    y = radius + ay * scale + dy * 0.5f;
 }
 
 hg::Vec3 fly_movement(const hg::KeyboardState &keyboard, bool flip_x) {
@@ -90,10 +109,38 @@ void Navigation::align_view(const hg::TrackballController &camera) {
     pitch = 0.f;
 }
 
-void Navigation::toggle_fly(const hg::TrackballController &camera) {
+void Navigation::toggle_fly(hg::TrackballController &camera) {
     align_view(camera);
     fly_mode = !fly_mode;
+    if (!fly_mode && mode != OrbitMode::trackball) turntable(camera, 0.f, 0.f);
     speed = 1.f;
+}
+
+void Navigation::set_orbit(hg::TrackballController &camera, OrbitMode next) {
+    reset();
+    mode = next;
+    if (mode != OrbitMode::trackball) turntable(camera, 0.f, 0.f);
+}
+
+void Navigation::turntable(hg::TrackballController &camera, float yaw, float pitch_delta) {
+    // Measure heading in the chosen ground plane. Rebuild the orientation
+    // without roll, keeping the pivot and radius even after free navigation.
+    const bool z_up = mode == OrbitMode::turntable_z;
+    const auto basis = z_up ? hg::QuaternionFromAxisAngle(hg::Pi * .5f, hg::Vec3::Right)
+                            : hg::Quaternion::Identity;
+    const auto local = hg::Inverse(basis) * camera.orientation;
+    const auto front = hg::Rotate(local, hg::Vec3::Front);
+    const auto right = hg::Rotate(local, hg::Vec3::Right);
+    const float horizontal = std::hypot(front.x, front.z);
+    const float azimuth = horizontal > 1e-5f ? std::atan2(front.x, front.z)
+                                             : std::atan2(-right.z, right.x);
+    const float limit = hg::Pi * (89.9f / 180.f);
+    const float tilt = std::atan2(-front.y, horizontal) + pitch_delta;
+    const float elevation = std::max(-limit, std::min(tilt, limit));
+    if (tilt != elevation) angular.y = 0.f;
+    camera.orientation = hg::Normalize(basis *
+        hg::QuaternionFromAxisAngle(azimuth + yaw, hg::Vec3::Up) *
+        hg::QuaternionFromAxisAngle(elevation, hg::Vec3::Right));
 }
 
 void Navigation::fly(hg::TrackballController &camera, const Gesture &input, float dt, bool look, bool inertia) {
@@ -176,8 +223,16 @@ void Navigation::update(hg::TrackballController &camera, const Gesture &input, f
     const auto orientation = camera.orientation;
     const auto target = camera.target;
     const float distance = camera.distance;
-    camera.Update(!fresh && input.orbit, !fresh && input.pan, input.x, input.y, input.dx, input.dy,
+    const bool free_orbit = mode == OrbitMode::trackball;
+    camera.Update(free_orbit && !fresh && input.orbit, !fresh && input.pan, input.x, input.y, input.dx, input.dy,
         input.wheel, input.width, input.height, fov);
+    if (!free_orbit && !fresh && !input.pan && input.wheel == 0.f) {
+        const float sensitivity = 2.f / std::min(input.width, input.height);
+        auto turn = input.orbit ? hg::Vec3(input.dx, -input.dy, 0.f) * sensitivity : hg::Vec3::Zero;
+        if (inertia && dt > 0.f && dt <= 0.1f)
+            turn = integrate(angular, turn, dt, input.orbit, 3.f, 0.005f);
+        if (turn.x != 0.f || turn.y != 0.f) turntable(camera, turn.x, turn.y);
+    }
     // At low frame rates keep the direct input, but discard old momentum.
     if (!inertia || fresh || !(dt > 0.f && dt <= 0.1f)) {
         stop();
@@ -186,7 +241,7 @@ void Navigation::update(hg::TrackballController &camera, const Gesture &input, f
 
     if (input.pan || input.wheel != 0.f) {
         angular = hg::Vec3::Zero;
-    } else {
+    } else if (free_orbit) {
         const auto rotation = integrate(angular, rotation_vector(orientation, camera.orientation),
             dt, input.orbit, 3.f, 0.005f);
         const float angle = hg::Len(rotation);

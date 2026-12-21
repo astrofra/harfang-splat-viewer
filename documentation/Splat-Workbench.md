@@ -4,6 +4,8 @@ Splat Workbench 0.4.0 · Render format 1 · Training format 1 · [Illustrated gu
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
+In the interactive viewer, **View → Orbit mode** offers **Trackball** for free rotation and **Turntable (Y up)** or **Turntable (Z up)** for a level horizon. In Trackball mode, move the pointer near the rim to reveal the guide circle. Double-click in the 3D view or press **R** to reset the camera without switching modes. These controls affect navigation only. They leave model coordinates and offline renders unchanged.
+
 | Task | Command | Start here |
 | --- | --- | --- |
 | Inspect an existing capture or compare viewpoints | `--render` | [First PNGs](#get-a-first-view) · [Diagnostics](#choose-a-diagnostic) · [Close-ups](#reframe-or-compare) |

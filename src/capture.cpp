@@ -13,11 +13,13 @@ void Camera::frame(float aspect, bool reset_orientation) {
     if (reset_orientation) {
         fov = vertical_fov;
         colmap_view = false;
-        orbit.orientation = hg::Quaternion::Identity;
+        orbit.orientation = motion.orbit_mode() == OrbitMode::turntable_z
+            ? hg::QuaternionFromAxisAngle(hg::Pi * .5f, hg::Vec3::Right)
+            : hg::Quaternion::Identity;
         // Reset View restores the pose without changing the selected controls.
         motion.align_view(orbit);
     } else {
-        motion.reset(); // Frame All returns to orbit around the capture.
+        motion.set_orbit(orbit, motion.orbit_mode()); // Frame All returns to orbit around the capture.
     }
     // Fit the bounding sphere against the smaller of the horizontal and vertical FOVs.
     const float half_angle = std::atan(std::tan(fov * 0.5f) * std::min(aspect, 1.f));

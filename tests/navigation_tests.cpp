@@ -36,6 +36,79 @@ struct Fixture {
 } // namespace
 
 int main() {
+    // The guide spans 80% of the shorter viewport dimension.
+    auto ring = idle;
+    CHECK(near(ring.trackball_radius(), 240.f));
+    CHECK(ring.ring_opacity(1.f) == 0.f && orbit.ring_opacity(1.f) > 0.f);
+    ring.x = 640.f;
+    ring.y = 300.f;
+    const float rim = ring.ring_opacity(1.f);
+    ring.x += 20.f;
+    CHECK(rim > ring.ring_opacity(1.f) && ring.ring_opacity(1.f) > 0.f);
+    ring.x -= 40.f;
+    CHECK(near(ring.ring_opacity(1.f), rim / 2));
+    ring.pan = true;
+    CHECK(ring.ring_opacity(2.f) == 0.f);
+    ring = {200, 240, 0, 0, 0, 400, 800, false, false};
+    CHECK(near(ring.trackball_radius(), 160.f) && near(ring.ring_opacity(1.f), rim));
+
+    // A drag through the center subtends twice the half-chord angle.
+    auto centered = orbit;
+    centered.x = 400.f;
+    centered.y = 300.f;
+    centered.dx = 24.f;
+    centered.dy = 0.f;
+    centered.anchor_orbit();
+    Fixture sphere;
+    sphere.step(centered, 2, false);
+    CHECK(near(sphere.camera.orientation.y, 12.f / 240.f));
+    CHECK(near(sphere.camera.distance, 3.f) && sphere.camera.target == hg::Vec3::Zero);
+
+    for (auto mode : {viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
+        const auto up = mode == viewer::OrbitMode::turntable_y ? hg::Vec3::Up : hg::Vec3::Front;
+        for (bool inertia : {false, true}) {
+            Fixture rig;
+            rig.camera.orientation = hg::QuaternionFromAxisAngle(.72f, hg::Vec3::Front) *
+                hg::QuaternionFromAxisAngle(.44f, hg::Vec3::Right);
+            rig.camera.target = {4, 2, -3};
+            const auto eye = hg::GetT(rig.camera.ComputeWorld());
+            rig.navigation.set_orbit(rig.camera, mode);
+            CHECK(near(hg::Len(hg::GetT(rig.camera.ComputeWorld()) - eye), 0.f));
+            const auto pivot = rig.camera.target;
+            auto drag = orbit;
+            drag.dy = 0;
+            rig.step(drag, 30, inertia);
+            rig.step(idle, 15, inertia);
+            const auto moved = hg::GetT(rig.camera.ComputeWorld());
+            CHECK(hg::Len(moved - eye) > .3f);
+            CHECK(near(hg::Dot(moved - eye, up), 0.f));
+            CHECK(near(hg::Len(moved - pivot), 3.f) && pivot == rig.camera.target);
+            drag.dx = 0;
+            for (float dy : {-200.f, 200.f}) {
+                drag.dy = dy;
+                rig.step(drag, 120, inertia);
+                rig.step(idle, 5, inertia);
+                const auto q = rig.camera.orientation;
+                CHECK(near(hg::Len(q), 1.f));
+                CHECK(near(hg::Dot(hg::Rotate(q, hg::Vec3::Right), up), 0.f));
+                CHECK(hg::Dot(hg::Rotate(q, hg::Vec3::Up), up) > 0.f);
+                CHECK(std::abs(hg::Dot(hg::Rotate(q, hg::Vec3::Front), up)) > .99f);
+            }
+            rig.navigation.toggle_fly(rig.camera);
+            rig.camera.orientation = hg::QuaternionFromAxisAngle(.5f, hg::Vec3::Front);
+            rig.navigation.toggle_fly(rig.camera);
+            CHECK(!rig.navigation.flying() && rig.navigation.orbit_mode() == mode);
+            CHECK(near(hg::Dot(hg::Rotate(rig.camera.orientation, hg::Vec3::Right), up), 0.f));
+            viewer::Camera reset;
+            reset.motion.set_orbit(reset.orbit, mode);
+            reset.frame(1.f, true);
+            CHECK(near(hg::Dot(hg::Rotate(reset.orbit.orientation, hg::Vec3::Up), up), 1.f));
+            const auto pose = rig.camera.orientation;
+            rig.navigation.set_orbit(rig.camera, viewer::OrbitMode::trackball);
+            CHECK(rig.camera.orientation == pose);
+        }
+    }
+
     // Reference samples from the three Saari Lua controllers at 60 Hz. Each
     // drag includes one suppressed button-down frame and five motion frames.
     Fixture s;

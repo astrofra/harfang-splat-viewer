@@ -6,6 +6,8 @@
 
 namespace viewer {
 
+void draw_trackball_guide(const hg::iRect &viewport, const Gesture &pointer, float dpi);
+
 enum class Action { none, open, sample, close, frame, reset, toggle_fly, optimize, export_hgs, export_ply, quit,
     locate_trainer, project_folder, training_output, recover_output };
 

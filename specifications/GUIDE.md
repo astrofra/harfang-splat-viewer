@@ -78,11 +78,16 @@ File operations use temporary storage. Keep disk space available for the source 
 | Compare original and optimized versions | C |
 | Switch between orbit and flight | V, the **Fly** button or **View → Fly** |
 | Orbit | Drag with the left mouse button |
+| Choose free rotation or a fixed vertical axis | Orbit selector in the toolbar or **View → Orbit mode** |
 | Pan | Drag with the middle or right mouse button |
 | Zoom | Scroll |
 | Toggle camera inertia | I, the **Inertia** checkbox or **View → Inertia** |
 | Fit the capture and keep the current orientation | F |
-| Restore the initial orientation and framing | R |
+| Restore the initial orientation and framing | R or double-click with the left mouse button in the 3D view |
+
+**Trackball** is the default. It allows free rotation, including roll. Move the pointer near the circumference of the virtual sphere to reveal the blue guide. The circle stays visible during rotation. Its diameter is 80% of the shorter side of the 3D view.
+
+Choose **Turntable (Y up)** or **Turntable (Z up)** to keep the horizon level. Drag horizontally to orbit the selected world axis and vertically to change elevation. The camera stops just short of each pole. Switching modes keeps the pivot and distance. The selector is also available under **View → Orbit mode** in narrow windows.
 
 Start a drag inside the 3D view to orbit, pan or look around in Fly. The pointer disappears while you drag, so you can keep moving past the edge of the window or screen. Release the mouse button or press **Esc** to restore the pointer at the starting position. Switching to another application also releases the pointer.
 

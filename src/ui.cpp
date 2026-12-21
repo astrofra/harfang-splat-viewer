@@ -11,6 +11,7 @@ namespace viewer {
 namespace {
 
 const ImVec4 accent = ImColor(25, 163, 244);
+const char *const orbit_labels[] = {"Trackball", "Turntable (Y up)", "Turntable (Z up)"};
 const ImVec4 muted = ImColor(158, 169, 183);
 constexpr ImGuiWindowFlags fixed_panel = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
@@ -229,10 +230,23 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     }
     field("Release pointer", "Esc");
     field("Frame all", "F");
-    field("Reset view", "R");
+    field("Reset view", "R / Double-click");
 }
 
 } // namespace
+
+void draw_trackball_guide(const hg::iRect &viewport, const Gesture &pointer, float dpi) {
+    const float alpha = pointer.ring_opacity(dpi);
+    if (alpha <= 0.f) return;
+    const ImVec2 center{viewport.sx + pointer.width * .5f, viewport.sy + pointer.height * .5f};
+    const float radius = pointer.trackball_radius();
+    auto *draw = ImGui::GetBackgroundDrawList();
+    draw->PushClipRect({float(viewport.sx), float(viewport.sy)}, {float(viewport.ex), float(viewport.ey)}, true);
+    // A dark edge keeps the guide legible against bright captures.
+    draw->AddCircle(center, radius, IM_COL32(0, 0, 0, int(125 * alpha)), 0, 3.5f * dpi);
+    draw->AddCircle(center, radius, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, alpha)), 0, 1.5f * dpi);
+    draw->PopClipRect();
+}
 
 void TrainingDialog::update() {
     using namespace std::chrono;
@@ -481,8 +495,9 @@ void Interface::set_scale(float scale) {
 }
 
 Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &context) {
-    const auto *capture = doc.original.get();
+    auto *capture = doc.original.get();
     const bool fly = capture && capture->camera.motion.flying();
+    auto orbit = capture ? capture->camera.motion.orbit_mode() : OrbitMode::trackball;
     auto &error = doc.error;
     bool export_requested = false;
     Action action = Action::none;
@@ -518,6 +533,13 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             if (ImGui::MenuItem("Frame All", "F", false, capture != nullptr)) action = Action::frame;
             if (ImGui::MenuItem("Reset View", "R", false, capture != nullptr)) action = Action::reset;
             if (ImGui::MenuItem("First training camera", nullptr, false, doc.has_training_view)) doc.training_view();
+            if (ImGui::BeginMenu("Orbit mode", capture && !fly)) {
+                for (int i = 0; i < 3; ++i) {
+                    if (ImGui::MenuItem(orbit_labels[i], nullptr, int(orbit) == i))
+                        orbit = OrbitMode(i);
+                }
+                ImGui::EndMenu();
+            }
             if (ImGui::MenuItem("Fly", "V", fly, capture != nullptr)) action = Action::toggle_fly;
             ImGui::MenuItem("Inertia", "I", &inertia);
             ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr && !doc.training());
@@ -553,6 +575,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             if (ImGui::Button("Frame All")) action = Action::frame;
             ImGui::SameLine();
             if (ImGui::Button("Reset View")) action = Action::reset;
+            hint("Press R or double-click in the 3D view.");
         }
         if (space >= 590) {
             ImGui::SameLine();
@@ -572,6 +595,15 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
                 hint("Scroll in the viewport to adjust flight speed.");
             }
         }
+        if (!fly && space >= 850) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(160 * dpi);
+            int choice = int(orbit);
+            if (ImGui::Combo("##orbit_mode", &choice, orbit_labels, 3)) orbit = OrbitMode(choice);
+            hint("Trackball rotates freely. Turntable keeps the selected world axis upright.");
+        }
+        if (orbit != capture->camera.motion.orbit_mode())
+            capture->camera.motion.set_orbit(capture->camera.orbit, orbit);
     }
     if (side > 0) {
         ImGui::SameLine(viewport.ex + style.WindowPadding.x);
@@ -608,11 +640,11 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::End();
     }
     panel("##Status", 0, size.y - status, size.x, status);
-    ImGui::TextColored(accent, "%s", fly ? "Fly (V)" : "Forward");
+    ImGui::TextColored(accent, "%s", fly ? "Fly (V)" : capture ? orbit_labels[int(orbit)] : "Forward");
     ImGui::SameLine();
     ImGui::TextDisabled("/  %s", bgfx::getRendererName(bgfx::getRendererType()));
     if (capture && size.x > 560 * dpi) {
-        ImGui::SameLine(175 * dpi);
+        ImGui::SameLine(214 * dpi);
         ImGui::TextDisabled("%d x %d px", hg::GetWidth(viewport), hg::GetHeight(viewport));
     }
     if (capture && size.x > 760 * dpi) {
