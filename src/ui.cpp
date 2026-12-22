@@ -696,7 +696,8 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::TextDisabled("Powered by HARFANG 3D");
         ImGui::TextDisabled("Houseplant by Marcel Padilla (CC BY 4.0)");
         ImGui::TextDisabled("Roboto by Google (Apache 2.0)");
-        ImGui::TextDisabled("GaussSimplify - HARFANG fork (GPL-3.0-or-later)");
+        ImGui::TextDisabled("GaussSimplify by neosu (@szpnygo, 3dgscloud)");
+        ImGui::TextDisabled("    HARFANG fork (GPL-3.0-or-later)");
         if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }

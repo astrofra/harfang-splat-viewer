@@ -158,6 +158,7 @@ if(WIN32)
     add_custom_target(viewer_runtime
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}" ${runtime_commands} VERBATIM)
     add_dependencies(viewer_core viewer_runtime)
+    include(packaging/windows/Installer.cmake)
 endif()
 
 include(CTest)

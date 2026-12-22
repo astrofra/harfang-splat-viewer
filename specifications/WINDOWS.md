@@ -43,6 +43,18 @@ The build detects the first GPU's compute capability through `nvidia-smi`. To ta
 
 Move the entire installation folder together. The viewer finds `tools/opensplat/opensplat.exe` relative to its own executable. The worker's DLLs live next to it, and notices are under `licenses/OpenSplat/`. No separate trainer installation or global `PATH` changes are needed. See [licensing and distribution](OPENSPLAT.md#licensing-and-distribution) before publishing binaries. The lightweight `windows-x64` preset below keeps training dependencies out of the build.
 
+## Windows installer
+
+After `rebuild.bat`, run the following command with Python 3.8+ and [Inno Setup](https://jrsoftware.org/isdl.php) 7 or 6.3+ available on the build PC.
+
+```powershell
+.\make-installer.bat
+```
+
+The script updates the Release build and writes `build/package/Splat-Workbench-<version>-win64-Setup.exe`. It uses the same `BUILD_DIR` as `rebuild.bat`. To package the full preset instead, set `$env:BUILD_DIR = "build/windows-x64-full"` first. Set `ISCC` to the path of `ISCC.exe` for a custom compiler location. The script also searches `PATH`, the standard installation folders and `out/inno/` for a portable compiler.
+
+Setup installs for the current user. The Start menu contains Workbench and both manuals from `documentation/`. The desktop shortcut is optional. The full build includes the CUDA trainer and requires a compatible NVIDIA driver for training. FFmpeg for video and Python with PyCOLMAP for raw image reconstruction remain optional external tools.
+
 ## Build from a published SDK
 
 Install Visual Studio 2022 with **Desktop development with C++**, the Windows SDK and CMake 3.26 or newer. The viewer expects the following packages from the same HARFANG revision. By default, the `install` directory and the viewer checkout are siblings.
@@ -126,4 +138,4 @@ The full SDK install supplies the CMake package and ImGui headers. The tool buil
 - [ ] Test Explorer, the file picker, drag and drop, and a quoted command-line path. The [Unicode entry point](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point) and [argument parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw) pass UTF-8 paths to HARFANG. Check cancellation and invalid files.
 - [ ] Move between 100%, 150% and 200% displays. Verify font size, toolbar hit testing, pan direction and cursor alignment with the [per-monitor DPI manifest](../packaging/windows/viewer.manifest). Verify **I**, **F**, **R** and **Ctrl+O**.
 - [ ] Begin a drag near the edge of the 3D view. Check that Fly, orbit and pan continue across several screen widths. Verify that releasing the button or pressing **Esc** restores the pointer at the starting point. Switch applications during a drag and check that the pointer stays free on return. With the window focused, check Fly movement keys with the pointer outside the window.
-- [ ] On a clean x64 machine without development tools, check the MSVC runtime, SDK DLLs and shader dependencies. Test a missing compute shader in a disposable copy. Reuse this validated installation tree for the [planned Inno Setup installer](INTEGRATION_SDK.md#windows-x64-installer).
+- [ ] Run the [installer](#windows-installer) on a clean x64 machine without development tools. Check the MSVC runtime, SDK DLLs and shader dependencies. Test a missing compute shader in a disposable copy.

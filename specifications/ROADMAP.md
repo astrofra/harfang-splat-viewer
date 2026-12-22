@@ -120,9 +120,9 @@ Write a temporary file next to the destination and reopen it with the correspond
 
 ### M6 · Build the Windows installer with Inno Setup
 
-Add a Windows-only `installer` target to the viewer’s CMake project. It should produce a single offline installer named `Splat-Workbench-<version>-win64-Setup.exe` from a clean Release install. The [Windows packaging steps](INTEGRATION_SDK.md#windows-x64-installer) specify the files to include and how to invoke the compiler.
+The [Windows installer](WINDOWS.md#windows-installer) uses the CMake `installer` target to produce a single offline installer named `Splat-Workbench-<version>-win64-Setup.exe` from a clean Release install. The [packaging steps](INTEGRATION_SDK.md#windows-x64-installer) describe the payload and build process.
 
-Use an English setup wizard with a Start menu shortcut and an optional desktop shortcut. Preserve existing file associations. Keep settings, caches, captures, and exports outside the installation directory so upgrades and removal leave user data intact.
+The English wizard creates Start menu shortcuts for Workbench and both manuals, with an optional desktop shortcut. Verify on a clean PC that file associations, settings, caches, captures and exports survive upgrades and removal.
 
 ## Version 1.0 acceptance checklist
 

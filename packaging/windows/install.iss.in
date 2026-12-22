@@ -1,0 +1,32 @@
+[Setup]
+AppId={{548E18ED-AAF8-4144-9700-691028012E96}
+AppName=@app_name@
+AppVersion=@PROJECT_VERSION@
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\@app_name@
+DefaultGroupName=@app_name@
+DisableProgramGroupPage=yes
+AllowNoIcons=yes
+UninstallDisplayIcon={app}\@viewer@.exe
+SetupIconFile=@CMAKE_CURRENT_SOURCE_DIR@/packaging/icon/splat-workbench.ico
+WizardStyle=modern
+Compression=lzma2/fast
+SolidCompression=yes
+OutputBaseFilename=Splat-Workbench-@PROJECT_VERSION@-win64-Setup
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+
+[Files]
+Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+
+[Icons]
+Name: "{group}\@app_name@"; Filename: "{app}\@viewer@.exe"; WorkingDir: "{app}"
+Name: "{group}\Illustrated Guide (PDF)"; Filename: "{app}\documentation\Splat-Workbench.pdf"
+Name: "{group}\CLI Reference (Markdown)"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\documentation\Splat-Workbench.md"""
+Name: "{autodesktop}\@app_name@"; Filename: "{app}\@viewer@.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\@viewer@.exe"; Description: "Launch @app_name@"; Flags: nowait postinstall skipifsilent

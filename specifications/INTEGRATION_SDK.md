@@ -138,18 +138,17 @@ An equivalent test `.meta` file sets `profiles.default` to use `type = gaussian-
 
 ### Windows x64 installer
 
-For M6, add a Windows-only CMake target named `installer` to the viewer repository. The planned release command assumes the [Windows x64 preset](WINDOWS.md) has been configured against the installed SDK.
+Run [`make-installer.bat`](WINDOWS.md#windows-installer) or invoke the `installer` target directly on a configured Windows build. For example, with the full preset, run
 
 ```powershell
-cmake --build build/windows-x64 --config Release --target installer
+cmake --build build/windows-x64-full --config Release --target installer
 ```
 
-1. **Stage the release.** Build the viewer and its Direct3D 11 assets. Run `cmake --install build/windows-x64 --config Release --component viewer --prefix build/package/win64` into an empty staging directory. Keep packaging independent of HARFANG and Studio source trees.
-2. **Check the payload.** Include the viewer executable, compiled assets, `tools/gauss_simplify.exe`, required DLLs (including the MSVC and OpenMP runtimes where needed), the project license, and third-party notices. Check that each executable can resolve its dependencies offline. Exclude SDK headers, build tools such as `assetc` and `shaderc`, source assets, and temporary files.
-3. **Generate the script.** Use CMake’s `configure_file(... @ONLY)` to generate `install.iss` from a viewer-owned `packaging/windows/install.iss.in`. Set `AppVersion` from `PROJECT_VERSION`. Assign a unique [Inno Setup AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) to the viewer and keep it stable across upgrades. Set both `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` to `x64compatible`. Package only the verified staging directory.
-4. **Compile and verify.** Locate the [Inno Setup command-line compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm) (`ISCC.exe`) on the Windows packaging machine. Run it on the generated script and write `Splat-Workbench-<version>-win64-Setup.exe` to `build/package/`. Fail the installer target if the compiler or a required file is missing, compilation fails, or no fresh installer appears. Ordinary viewer builds should work without Inno Setup.
+[Installer.cmake](../packaging/windows/Installer.cmake) uses `PROJECT_VERSION` to configure [install.iss.in](../packaging/windows/install.iss.in). Keep its [AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) stable across upgrades. Only the installer target requires the [Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).
 
-Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist). The installer is a planned deliverable.
+[make_installer.py](../packaging/windows/make_installer.py) installs the Release `viewer` component in a temporary directory. This includes compiled assets, tools, local runtime DLLs, licenses, PDF and Markdown manuals, and OpenSplat when enabled. The script checks required files and publishes the new executable to `build/package/` only after compilation succeeds.
+
+Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist).
 
 ## 4. Test results and limitations
 
