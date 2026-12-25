@@ -54,7 +54,8 @@ def calibrated_view(cwd):
     fields = "x y z nx ny nz f_dc_0 f_dc_1 f_dc_2 opacity scale_0 scale_1 scale_2 rot_0 rot_1 rot_2 rot_3"
     header = "ply\nformat binary_little_endian 1.0\nelement vertex 2\n"
     header += "".join(f"property float {name}\n" for name in fields.split()) + "end_header\n"
-    vertices = b"".join(struct.pack("<17f", .5, -.25, z, 0, 0, 0, 2, 2, 2, 5, -4, -4, -4, 1, 0, 0, 0)
+    # PLY is RDF. The calibrated project point is (.5, -.25, +z).
+    vertices = b"".join(struct.pack("<17f", .5, .25, -z, 0, 0, 0, 2, 2, 2, 5, -4, -4, -4, 1, 0, 0, 0)
                         for z in (4.99, 5.01))
     (cwd / "projection.ply").write_bytes(header.encode() + vertices)
     camera = {"eye": [0, 0, 0], "target": [0, 0, 5], "up": [0, -1, 0], "flip_x": True,

@@ -2,6 +2,8 @@
 
 Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
 
+**Version 1.0.0 uses [right/down/forward axes](documentation/Splat-Workbench.md#gaussian-ply-coordinates)** for Gaussian PLY import and export. Use the original project cameras for rendering. Existing PLY files saved in a Y-up project frame need conversion or retraining. Build with the HARFANG 3.5.0 C++ SDK or a compatible later release and the matching `gsplatc`.
+
 ![Splat Workbench showing the optimized Houseplant model and the reduction settings](specifications/screenshots/houseplant-reduced.png)
 
 *[Houseplant by Marcel Padilla](assets/NOTICE.txt), reduced from 113,648 to 50,000 splats.*

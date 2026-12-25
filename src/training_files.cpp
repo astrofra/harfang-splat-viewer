@@ -10,6 +10,7 @@
 #include <sys/statvfs.h>
 #include <unistd.h>
 #endif
+#include <engine/gaussian_splat_data.h>
 #include <foundation/dir.h>
 #include <foundation/file.h>
 #include <foundation/path_tools.h>
@@ -95,7 +96,8 @@ Disk disk(const std::string &dir) {
 void check_space(const TrainingRequest &r, const ProjectInfo &info) {
     const auto dest = disk(resolved_path(hg::GetFilePath(r.destination)));
     const auto temp = disk(resolved_path(temp_root()));
-    const auto needed = info.input_bytes + info.output_bytes + (dest.volume == temp.volume ? info.preview_bytes : 0);
+    // Both the raw trainer result and the RDF output coexist during conversion.
+    const auto needed = info.input_bytes + 2 * info.output_bytes + (dest.volume == temp.volume ? info.preview_bytes : 0);
     if (dest.free < needed || temp.free < info.preview_bytes)
         throw std::runtime_error("Insufficient free space for staged inputs, PLY and HGS2. Lower the budget or free disk space.");
 }
@@ -135,7 +137,8 @@ void copy_checked(const std::string &from, const std::string &to, const std::ato
 
 // OpenSplat writes a single packed little-endian float element. Validate its exact layout
 // and length even when a complete file is too large to hand to the SDK.
-uint64_t check_training_ply(const std::string &path, int degree, uint64_t &bytes) {
+uint64_t convert_training_ply(const std::string &path, const std::string &destination, int degree,
+    uint64_t &bytes, const std::atomic<bool> &cancel) {
 #ifdef _WIN32
     const auto flags = GetFileAttributesW(native_name(path).c_str());
     const bool regular = flags != INVALID_FILE_ATTRIBUTES && !(flags & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
@@ -146,11 +149,12 @@ uint64_t check_training_ply(const std::string &path, int degree, uint64_t &bytes
     bytes = regular ? hg::GetFileInfo(path.c_str()).size : 0;
     if (!bytes) throw std::runtime_error("OpenSplat produced no regular, nonempty result.ply.");
     std::ifstream in(native_name(path).c_str(), std::ios::binary);
-    size_t read = 0;
+    std::string header;
     auto line = [&] {
         std::string text;
         char c;
-        while (++read <= 65536 && in.get(c)) {
+        while (header.size() < 65536 && in.get(c)) {
+            header += c;
             if (c == '\n') {
                 if (!text.empty() && text.back() == '\r') text.pop_back();
                 return text;
@@ -174,8 +178,29 @@ uint64_t check_training_ply(const std::string &path, int degree, uint64_t &bytes
         if (line() != "property float " + name) throw std::runtime_error("Unexpected PLY layout or SH degree at " + name);
     if (line() != "end_header") throw std::runtime_error("Unexpected PLY properties.");
     const auto stride = attributes.size() * sizeof(float);
-    if (!count || read > bytes || (bytes - read) % stride || (bytes - read) / stride != count)
+    if (!count || header.size() > bytes || (bytes - header.size()) % stride || (bytes - header.size()) / stride != count)
         throw std::runtime_error("Empty or incomplete PLY payload. Check free disk space.");
+
+    // OpenSplat preserves project axes. Convert each row exactly once, without
+    // re-encoding raw opacities, scales or quaternions through the preview.
+    std::ofstream out(native_name(destination).c_str(), std::ios::binary);
+    if (!out.write(header.data(), header.size())) throw std::runtime_error("Cannot write the PLY header.");
+    constexpr size_t batch = 4096;
+    std::vector<float> rows(batch * attributes.size());
+    for (uint64_t first = 0; first < count; first += batch) {
+        if (cancel) throw std::runtime_error("Canceled.");
+        const auto n = std::min<uint64_t>(batch, count - first);
+        if (!in.read(reinterpret_cast<char *>(rows.data()), n * stride))
+            throw std::runtime_error("Cannot read the OpenSplat result.");
+        for (size_t i = 0; i < n; ++i)
+            if (!hg::ConvertGaussianSplatToPLYFrame(rows.data() + i * attributes.size(), attributes.size()))
+                throw std::runtime_error("Unsupported OpenSplat PLY layout.");
+        if (!out.write(reinterpret_cast<const char *>(rows.data()), n * stride))
+            throw std::runtime_error("Cannot write the Gaussian PLY. Check free disk space.");
+    }
+    out.close();
+    if (!out || hg::GetFileInfo(destination.c_str()).size != bytes)
+        throw std::runtime_error("Incomplete Gaussian PLY.");
     return count;
 }
 

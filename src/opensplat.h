@@ -70,6 +70,7 @@ void stage_project(const TrainingRequest &request, const std::string &target, co
 void run_trainer(const TrainingRequest &request, const Trainer &tool, const std::string &directory,
     TrainingProgress &progress, const std::atomic<bool> &cancel);
 void copy_checked(const std::string &from, const std::string &to, const std::atomic<bool> &cancel, bool compare);
-uint64_t check_training_ply(const std::string &path, int degree, uint64_t &bytes);
+uint64_t convert_training_ply(const std::string &source, const std::string &destination, int degree,
+    uint64_t &bytes, const std::atomic<bool> &cancel);
 
 } // namespace viewer

@@ -95,7 +95,7 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
         [
           "train",
           "`images` or `project`",
-          "A verified `trained.ply` from OpenSplat. This is the default mode."
+          "A verified `trained.ply` with RDF axes. This is the default mode."
         ],
         [
           "evaluate",
@@ -327,6 +327,6 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ]
     }
   ],
-  "version": "0.4.0",
+  "version": "1.0.0",
   "stem": "Splat-Workbench"
 });

@@ -2,9 +2,11 @@
 
 This guide covers milestones M0 through M4 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
 
-**C++14 compatibility was verified on macOS ARM64.** The [viewer](../README.md) builds against the installed HARFANG 3.4.0 SDK and renders HGS2 captures in a Metal window with the classic Forward pipeline and Dear ImGui. The [Windows x64 guide](WINDOWS.md) covers the equivalent SDK build, presets and remaining native tests.
+**Splat Workbench 1.0.0 requires HARFANG 3.5.0 or a compatible later SDK.** The earlier macOS ARM64 checks used HARFANG 3.4.0 and verified C++14 compatibility and HGS2 rendering in a Metal window. The [Windows x64 guide](WINDOWS.md) covers the SDK build, presets and native tests.
 
 ## Boundary between the two projects
+
+Install the SDK and tools from the same HARFANG revision. The viewer requires `hg::ConvertGaussianSplatToPLYFrame` and the matching RDF-aware `ImportGaussianSplatPLY`. Rebuild both the C++ SDK and `gsplatc` before rebuilding Workbench. A standalone reducer receives and returns RDF PLY files. HGS2 previews and camera poses remain in project coordinates.
 
 | HARFANG build output | How the viewer uses it |
 | --- | --- |

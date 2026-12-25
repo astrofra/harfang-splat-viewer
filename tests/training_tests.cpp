@@ -7,6 +7,7 @@
 #include <foundation/file.h>
 #include <foundation/path_tools.h>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -80,7 +81,11 @@ static int trainer(int argc, char **argv) {
     for (int i = 0; i < count; ++i) {
         float a[26]{};
         a[0] = float(i);
+        a[1] = 2;
+        a[2] = -3;
         a[9] = .25f;
+        a[10] = -.5f;
+        a[11] = .125f;
         a[22] = 1;
         if (n == 506) a[2] = std::numeric_limits<float>::quiet_NaN();
         out.write(reinterpret_cast<char *>(a), sizeof(a) - (n == 505 && !i ? 1 : 0));
@@ -165,6 +170,15 @@ int main(int argc, char **argv) {
     CHECK(read(r.destination).find("at iteration 2000") != std::string::npos && doc.source_bytes == read(r.destination).size());
     CHECK(doc.path == r.destination && doc.original->path != doc.path && read_splats(doc.original->path).count == 3);
     const auto previous = read(r.destination);
+    // Test the actual bytes separately from the SDK reader so opposite
+    // mistakes in the two directions cannot pass a round trip.
+    float row[26];
+    std::memcpy(row, previous.data() + previous.find("end_header\n") + 11, sizeof(row));
+    CHECK(row[1] == -2 && row[2] == 3 && row[22] == 0 && row[23] == 1);
+    CHECK(row[9] == -.25f && row[10] == .5f && row[11] == .125f);
+    const auto reopened = read_splats(r.destination);
+    CHECK(reopened.base[1] == 2 && reopened.base[2] == -3 && reopened.base[8] == 1);
+    CHECK(reopened.higher_sh[0] == .25f && reopened.higher_sh[4] == -.5f && reopened.higher_sh[8] == .125f);
     doc.open(argv[1]);
     CHECK(wait(doc) == Operation::opening);
     doc.recipe.uniform = true;

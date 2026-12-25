@@ -9,9 +9,11 @@ OpenSplat starts from images with known camera poses, intrinsics and sparse 3D p
 ```text
 Prepared project → working copy → OpenSplat process → result.ply
                                                          ↓
+                                       Convert project axes to RDF
+                                                         ↓
                                        SDK import and preview checks
                                            ↙                     ↘
-                           New, unchanged .ply file      Float32 HGS2 preview
+                           New RDF .ply file             Float32 HGS2 preview
                                                                   ↓
                                            Original → Optimize → Compare → Export
 ```
@@ -48,7 +50,7 @@ destination/
   courtyard-opensplat.ply       appears only after publication
 ```
 
-Check free space for staged inputs, the estimated PLY and temporary HGS2 on their respective volumes. Warn that the image cache and actual Gaussian count can grow. Keep training data outside `assets_compiled/` and the application bundle. Release staged images and cache files on the worker after the child exits. Only the preview's own temporary folder needs to live with the capture.
+Check free space for staged inputs, both the raw and converted PLY and temporary HGS2 on their respective volumes. Warn that the image cache and actual Gaussian count can grow. Keep training data outside `assets_compiled/` and the application bundle. Release staged images and cache files after conversion. Only the preview's own temporary folder needs to live with the capture.
 
 ## Executable and settings
 
@@ -96,9 +98,9 @@ Show **Checking project → Preparing files → Preprocessing images → Trainin
 ## Verify, save and open
 
 1. Require a normal exit with code zero and a new, nonempty regular `result.ply` in the temporary working directory. Ignore filenames printed in logs. The upstream [PLY writer](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/model.cpp#L661-L747) can report completion without checking stream errors. A success message alone cannot establish file integrity.
-2. Reuse [`read_splats`](../src/splat_io.cpp) and the public SDK's full Gaussian PLY import. Expect binary little-endian float32 positions, zero normals, three DC values, channel-major `f_rest_*`, logit opacity, logarithmic scales and WXYZ rotation. Let the SDK decode and normalize quaternions once. Preserve the trainer's coordinate frame. Reject a zero count, incomplete payload, invalid values or a stored SH degree different from the request.
+2. Validate the OpenSplat header, SH degree, vertex count and byte length. Stream packed rows into a private file with [`convert_training_ply`](../src/training_files.cpp). The SDK's `ConvertGaussianSplatToPLYFrame` rotates positions, normals, WXYZ orientations and channel-major SH by 180 degrees about X. Keep the header, DC, log scales and logit opacity. The resulting PLY uses RDF. [`read_splats`](../src/splat_io.cpp) reverses the transformation for the preview and calibrated views. This keeps cameras and model in the same project frame.
 3. Reuse the opening path to encode a separate `preview.hgs` with `write_hgs(data, path, false)`. Check [`Capture::prepare`](../src/capture.cpp), bounds, count and SH degree. Keep its backing folder alive for lazy reads. Release CPU data before installing the scene.
-4. On the main thread, `Document::poll` checks cancellation and uses [`publish`](../src/work_directory.cpp) to move the trainer's original bytes to the chosen path without replacement. Only then attach the prepared capture, set `path` and `source_bytes` from the saved PLY and report `Operation::opening` so the existing window title and camera logic runs. Never pass the result through GaussSimplify or the viewer's PLY writer during this operation.
+4. On the main thread, `Document::poll` checks cancellation and uses [`publish`](../src/work_directory.cpp) to move the converted PLY to the chosen path without replacement. Only then attach the prepared capture, set `path` and `source_bytes` from the saved PLY and report `Operation::opening`. Recovery retains the same RDF file, including for results too large to preview.
 
 ### Import limits and recovery
 
@@ -140,7 +142,7 @@ Check `capture.splats > 0`, `capture.sh_degree == 1` and zero `blank_frames` in 
 
 **Windows x64 validation, December 20, 2026** · OpenSplat 1.2.2 (2b90bb4), LibTorch 2.10.0 cu130, OpenCV 4.11, RTX 4060, CUDA 13.0, Direct3D 11. The COLMAP text reconstruction supplied 270 training views at 1024 × 768 and 16,547 sparse points. The 30 validation views were excluded. The viewer worker produced 25,734 SH3 splats in a 6,383,612-byte PLY in 406 seconds at the defaults. The original file retained its iteration comment. The quick preset took 13.8 seconds and produced 16,547 SH1 splats. A three-iteration CPU smoke test also passed. A separate 30,000-iteration reference run from a pycolmap binary conversion averaged 92% whole-GPU utilization in 118 samples, with 2,588 MiB peak total GPU memory observed. These measurements include desktop use.
 
-The desktop COLMAP preview uses the input model's first pose and vertical field of view when project coordinates are preserved. The image X axis is corrected in the interactive projection. The renderer, PLY and JSON render format are unchanged. `--colmap-view <project>` restores this framing for an existing file without invoking OpenSplat. This does not read `--output-cameras`.
+The desktop COLMAP preview uses the input model's first pose and vertical field of view when project coordinates are preserved. The image X axis is corrected in the interactive projection. JSON cameras keep project coordinates and the SDK converts the RDF model on load. `--colmap-view <project>` restores this framing for an existing file without invoking OpenSplat. This does not read `--output-cameras`.
 
 **macOS** · The 0.4.0 Metal viewer rendered synthetic PLY files matching the upstream layout at SH1, SH2 and SH3. All nine front, side and SH energy images were nonblank. A one-byte truncation failed without publishing an output directory. Real MPS and macOS CPU training remain unverified.
 

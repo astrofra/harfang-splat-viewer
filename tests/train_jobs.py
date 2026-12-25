@@ -40,7 +40,8 @@ def check_layer(bg):
     assert bg["count"] == bg["measured"] + bg["extrapolated"] and 0 < bg["coverage"] < 1
     for row in struct.iter_unpack("<17f", data):
         assert all(map(math.isfinite, row))
-        p = [a - b for a, b in zip(row, bg["center"])]
+        x, y, z = bg["center"]
+        p = [a - b for a, b in zip(row, (x, -y, -z))]
         assert abs(math.sqrt(sum(x * x for x in p)) - bg["radius"]) < 1e-4
         assert row[10] == row[11] and row[12] < row[10]
         # Check that the narrow Gaussian axis is normal to the sphere.
@@ -62,6 +63,7 @@ def run(root):
     path = root / "inspect.json"
     path.write_text(json.dumps(inspect, ensure_ascii=False), encoding="utf-8")
     info = invoke("--train", str(path))
+    assert info["ply_coordinate_system"] == "RDF"
     assert info["dataset"]["images"] == 2 and info["dataset"]["validation_available"]
     base = {"project": str(project), "output_dir": str(root / "result")}
     invoke("--train-json", "{", expected=2)
@@ -79,12 +81,14 @@ def run(root):
     trained = job(dict(base, training={"device": "cpu", "iterations": 2, "sh_degree": 1}))
     assert trained["training"]["backend"] == "CPU" and trained["capture"]["splats"] == 256
     assert Path(trained["trained_ply"]).is_file()
+    assert trained["ply_coordinate_system"] == "RDF"
     evaluation = dict(base, mode="evaluate", model=trained["model"], output_dir=str(root / "sphere"),
                       background={"radius": 30, "center": [0, 0, 1], "count": 256}, export_hgs=True,
                       optimization={"method": "uniform", "max_splats": 128, "sh_degree": 0})
     result = job(evaluation)
     assert result["capture"]["splats"] == 384 and result["capture"]["sh_degree"] == 0
     assert Path(result["hgs"]).is_file() and Path(result["optimized_ply"]).is_file()
+    assert result["ply_coordinate_system"] == "RDF"
     check_layer(result["background"])
     job(evaluation, 1)
     if "--gpu" in sys.argv:

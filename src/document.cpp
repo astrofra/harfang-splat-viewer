@@ -170,6 +170,7 @@ struct Job {
         const auto parent = hg::GetFilePath(destination);
         result_folder = std::make_shared<WorkDirectory>(parent);
         output = result_folder->file("result.ply");
+        uint64_t bytes = 0, vertices = 0;
         {
             // OpenSplat may clean cache siblings of project/. Give it a parent all its own.
             WorkDirectory work(parent);
@@ -179,12 +180,9 @@ struct Job {
             run_trainer(r, tool, work.path, progress, canceled);
             if (canceled) return;
             progress.phase = "Verifying PLY";
-            if (!publish(work.file("result.ply"), output))
-                throw std::runtime_error("Missing result.ply. Check OpenSplat output and available disk space.");
+            vertices = convert_training_ply(work.file("result.ply"), output, r.degree, bytes, canceled);
         }
         if (canceled) return;
-        uint64_t bytes = 0;
-        const auto vertices = check_training_ply(output, r.degree, bytes);
         if (vertices > import_limit(r.degree) || bytes > (1ull << 30)) {
             recoverable = unverified = true;
             throw std::runtime_error("Complete PLY exceeds the SDK limits. Its contents cannot be validated. Reduce the budget for a preview.");

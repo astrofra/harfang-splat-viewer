@@ -4,7 +4,9 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
-**Development version 0.4.0 on macOS ARM64.** [JSON render jobs](RENDER_JOBS.md) automate stills, numbered PNG sequences and offline H.264 video. Camera and coverage metadata enable repeatable comparisons. The desktop inspector and command line share depth, SH energy, base color and projected size views.
+**Version 1.0.0** adopts [RDF axes for Gaussian PLY](../documentation/Splat-Workbench.md#gaussian-ply-coordinates) across desktop and batch workflows. It requires the updated HARFANG 3.5.0 SDK and tools. Older Y-up PLY files need conversion or retraining.
+
+**Version 0.4.0 on macOS ARM64.** [JSON render jobs](RENDER_JOBS.md) automate stills, numbered PNG sequences and offline H.264 video. Camera and coverage metadata enable repeatable comparisons. The desktop inspector and command line share depth, SH energy, base color and projected size views.
 
 **Version 0.3.0.** The [build and usage guide](GUIDE.md) and [optimization specification](OPTIMIZATION.md) cover the M0–M4 workflow. Direct import, cancellable reduction, comparison and verified HGS2 and PLY export are implemented. The [SDK integration guide](INTEGRATION_SDK.md) records package boundaries and verification results. Explicit overwrite confirmation and automatic reopening remain future refinements.
 

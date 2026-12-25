@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(splat_workbench VERSION 0.4.0 LANGUAGES CXX)
+project(splat_workbench VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,7 +31,7 @@ endforeach()
 find_package(Threads REQUIRED)
 # Avoid reusing a cached package from a different SDK installation.
 set(harfang_DIR "${HG_CPPSDK_PATH}/cmake")
-find_package(harfang CONFIG REQUIRED COMPONENTS cppsdk PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
+find_package(harfang 3.5.0 CONFIG REQUIRED COMPONENTS cppsdk PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
 message(STATUS "HARFANG ${HG_VERSION} (${HG_GRAPHIC_API}) from ${harfang_DIR}")
 
 set(viewer splat-workbench)

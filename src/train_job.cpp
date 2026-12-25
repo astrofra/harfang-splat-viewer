@@ -390,6 +390,7 @@ struct TrainingJob {
             report["dataset"]["minimum_background_radius"] = minimum_radius(info, info.point_center);
         if (options.mode == "prepare") return 0;
         if (options.mode == "inspect") {
+            report["ply_coordinate_system"] = "RDF";
             const auto trainer = probe_trainer(r, cancel);
             report["trainer"] = {{"available", trainer.error.empty()}, {"version", trainer.version},
                 {"path", trainer.path}, {"bundled", trainer.bundled}, {"error", trainer.error}};
@@ -478,6 +479,8 @@ struct TrainingJob {
             current = output + "/composite.ply";
         }
         report["model"] = current;
+        if (hg::ends_with(current, ".ply", hg::insensitive))
+            report["ply_coordinate_system"] = "RDF";
         {
             const auto model = read_splats(current);
             report["capture"] = {{"splats", model.count}, {"sh_degree", model.sh_degree},

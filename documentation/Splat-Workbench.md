@@ -1,10 +1,18 @@
 # Splat Workbench for AI agents
 
-Splat Workbench 0.4.0 · Render format 1 · Training format 1 · [Illustrated guide](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
+Splat Workbench 1.0.0 · Render format 1 · Training format 1 · [Illustrated guide for 0.4.0](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
 In the interactive viewer, **View → Orbit mode** offers **Trackball** for free rotation and **Turntable (Y up)** or **Turntable (Z up)** for a level horizon. In Trackball mode, move the pointer near the rim to reveal the guide circle. Double-click in the 3D view or press **R** to reset the camera without switching modes. These controls affect navigation only. They leave model coordinates and offline renders unchanged.
+
+### Gaussian PLY coordinates
+
+Workbench reads and writes Gaussian PLY files in right/down/forward (RDF) coordinates. Project cameras, render jobs, bounding boxes and HGS2 previews keep their project frame. For a right/up/back (RUB) project, the PLY position is `(x, -y, -z)`. Workbench rotates each Gaussian's orientation and directional colour with it. There is no automatic gravity estimation for reconstructions with arbitrary world axes.
+
+The `inspect` job reports the PLY convention in `ply_coordinate_system`. Training and evaluation report `"RDF"` when the final model is a PLY. All PLY outputs including optimized models and background layers use this convention. Supply the original COLMAP cameras unchanged for evaluation and `--colmap-view`. Older exports with raw project axes require conversion or a fresh training run.
+
+### Commands
 
 | Task | Command | Start here |
 | --- | --- | --- |

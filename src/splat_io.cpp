@@ -81,10 +81,13 @@ void write_ply(const hg::GaussianSplatData &data, const std::string &path, const
         for (size_t i = 0; i < n; ++i) {
             const size_t index = first + i;
             const auto *base = data.base.data() + 16 * index;
-            auto *out = rows.data() + i * stride;
+            auto *record = rows.data() + i * stride;
+            auto *out = record;
             std::copy_n(base, 3, out);
+            // The previous batch's half-turn may have changed the sign of zero.
+            std::fill_n(out + 3, 3, 0.f);
             std::copy_n(base + 12, 3, out + 6);
-            out += 9; // Leave the three unused normals at zero.
+            out += 9;
             for (size_t channel = 0; channel < 3; ++channel)
                 for (size_t k = 0; k < bands; ++k)
                     *out++ = data.higher_sh[(index * bands + k) * 4 + channel];
@@ -92,6 +95,8 @@ void write_ply(const hg::GaussianSplatData &data, const std::string &path, const
             *out++ = alpha <= 0 ? -80.f : alpha >= 1 ? 80.f : float(std::log(alpha / (1 - alpha)));
             for (int axis = 0; axis < 3; ++axis) *out++ = std::log(base[4 + axis]);
             std::copy_n(base + 8, 4, out);
+            if (!hg::ConvertGaussianSplatToPLYFrame(record, stride))
+                throw std::runtime_error("Unsupported Gaussian PLY layout.");
         }
         const size_t bytes = n * stride * sizeof(float);
         if (hg::Write(file, rows.data(), bytes) != bytes)
